@@ -46,3 +46,19 @@ test.describe( 'Product fields', () => {
 		await expect( page.getByText( ERROR ) ).toHaveCount( 0 );
 	} );
 } );
+
+test.describe( 'Category fields', () => {
+	test( 'a category making time is saved and shown again', async ( { admin, page } ) => {
+		const term = testsCli( 'wp term create product_cat "Furniture e2e" --porcelain' ).trim();
+		try {
+			await admin.visitAdminPage( 'term.php', `taxonomy=product_cat&tag_ID=${ term }&post_type=product` );
+			await page.locator( '#perfmto_from' ).fill( '10' );
+			await page.locator( '#perfmto_to' ).fill( '15' );
+			await page.locator( 'input[type=submit].button-primary' ).click();
+			await expect( page.locator( '#perfmto_from' ) ).toHaveValue( '10' );
+			await expect( page.locator( '#perfmto_to' ) ).toHaveValue( '15' );
+		} finally {
+			testsCli( `wp term delete product_cat ${ term }` );
+		}
+	} );
+} );

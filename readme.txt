@@ -13,7 +13,7 @@ Show how long made-to-order products take: working days on the product page, an 
 
 Performant Made to Order for WooCommerce is in development and not yet released.
 
-Set a making time on a product under Product data → Inventory, or on each variation: choose "Set a making time", enter the working days (one number or a range), and update the product. "Not made to order" turns the rules off for that product.
+Set a making time on a product under Product data → Inventory, or on each variation: choose "Set a making time", enter the working days (one number or a range), and update the product. "Not made to order" turns the rules off for that product. A making time can also be set on a product category (Products → Categories).
 
 Under WooCommerce → Made to Order you set the working days, the cut-off time, closed dates, a store default making time, and the texts shoppers see.
 

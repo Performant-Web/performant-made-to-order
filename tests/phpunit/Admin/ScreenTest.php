@@ -194,8 +194,19 @@ class ScreenTest extends WP_UnitTestCase {
 		if ( ! defined( 'SAVEQUERIES' ) ) {
 			define( 'SAVEQUERIES', true );
 		}
+		// Flush the object cache so our options must be read from the database; otherwise the render may run no queries and the test measures nothing.
+		wp_cache_flush();
+		$wpdb->queries = array();
 		$this->html();
 		$ours = array_filter( $wpdb->queries, static fn( $q ) => false !== strpos( $q[2], 'Performant\\MadeToOrder' ) );
+			$this->assertGreaterThanOrEqual( 1, count( $ours ), 'No query of ours ran: the budget test measured nothing.' );
 		$this->assertLessThanOrEqual( 8, count( $ours ) );
+	}
+
+	public function test_keep_data_unticked_stores_false(): void {
+		$this->submit( $this->good() + array( 'keep_data' => '1' ) );
+		$this->assertTrue( Settings::keep_data() );
+		$this->submit( $this->good() );
+		$this->assertFalse( Settings::keep_data() );
 	}
 }

@@ -42,6 +42,8 @@ final class Plugin {
 			Admin\Screen::register();
 		}
 
+		CategoryRules::register();
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

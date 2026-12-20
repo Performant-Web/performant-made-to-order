@@ -48,7 +48,7 @@ class Rules {
 	}
 
 	/**
-	 * F1's table only: lines 1 to 4, 6 and 7, before the filter and the "applies" check.
+	 * F1's table only: lines 1 to 7, before the filter and the "applies" check.
 	 *
 	 * @param WC_Product $product The product or variation.
 	 * @return array{from:int,to:int,when:string,source:string}|null
@@ -72,14 +72,16 @@ class Rules {
 			return $own;
 		}
 
-		// Line 5, the category rules, is added here by milestone 2 (CategoryRules::rule_for()).
+		$category = CategoryRules::rule_for( $level );
+		if ( $category ) {
+			return $category;
+		}
 
 		$settings = Settings::get();
 		if ( null === $settings['default_from'] ) {
 			return null;
 		}
-		$rule = self::shape( $settings['default_from'], $settings['default_to'], $settings['default_when'], 'store' );
-		return $rule;
+		return self::shape( $settings['default_from'], $settings['default_to'], $settings['default_when'], 'store' );
 	}
 
 	/**

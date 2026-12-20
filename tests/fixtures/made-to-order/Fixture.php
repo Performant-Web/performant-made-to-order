@@ -63,6 +63,25 @@ class Fixture {
 		$ids['furniture'] = self::term( 'Furniture' );
 		$ids['sale']      = self::term( 'Sale' );
 
+		update_option(
+			'perfmto_category_rules',
+			array(
+				$ids['furniture'] => array(
+					'from' => 10,
+					'to'   => 15,
+					'when' => 'always',
+				),
+				$ids['sale']      => array(
+					'from' => 2,
+					'to'   => 2,
+					'when' => 'always',
+				),
+			),
+			false
+		);
+		\Performant\MadeToOrder\Settings::set( 'has_category_rules', true );
+		\Performant\MadeToOrder\CategoryRules::reset_cache();
+
 		$ids['oak_table']   = self::simple( 'Oak table', array(), array( 'own', 5, 7, 'always' ) );
 		$ids['walnut_shelf'] = self::simple( 'Walnut shelf', array( $ids['furniture'] ) );
 		$ids['sofa']        = self::simple( 'Sofa', array( $ids['furniture'], $ids['sale'] ) );

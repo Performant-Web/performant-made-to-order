@@ -64,8 +64,8 @@ class RulesTest extends \WP_UnitTestCase {
 		$this->expect( $this->rule( 'large' ), 8, 8, 'variation' );
 		$this->assertNull( $this->rule( 'sample' ) );
 		$this->assertNull( $this->rule( 'gift_card' ) );
-		$this->assertNull( $this->rule( 'walnut_shelf' ) );
-		$this->assertNull( $this->rule( 'sofa' ) );
+		$this->expect( $this->rule( 'walnut_shelf' ), 10, 15, 'category:' . $this->ids['furniture'] );
+		$this->expect( $this->rule( 'sofa' ), 10, 15, 'category:' . $this->ids['furniture'] );
 		$this->assertNull( $this->rule( 'table_set' ) );
 	}
 
@@ -82,7 +82,6 @@ class RulesTest extends \WP_UnitTestCase {
 		Settings::set( 'default_from', 4 );
 		Settings::set( 'default_to', 4 );
 		$this->expect( $this->rule( 'gift_card' ), 4, 4, 'store' );
-		$this->expect( $this->rule( 'walnut_shelf' ), 4, 4, 'store' );
 		$this->set_meta( 'gift_card', array( '_perfmto_mode' => 'off' ) );
 		$this->assertNull( $this->rule( 'gift_card' ) );
 	}
@@ -172,5 +171,39 @@ class RulesTest extends \WP_UnitTestCase {
 			)
 		);
 		$this->assertNull( $this->rule( 'oak_table' ) );
+	}
+
+	public function test_parent_category_rule_is_not_used() {
+		$child = wp_insert_term( 'Shelves', 'product_cat', array( 'parent' => $this->ids['furniture'] ) );
+		$shelf = $this->product( 'walnut_shelf' );
+		$shelf->set_category_ids( array( (int) $child['term_id'] ) );
+		$shelf->save();
+		$this->assertNull( $this->rule( 'walnut_shelf' ) );
+	}
+
+	public function test_deleting_a_category_removes_its_rule() {
+		wp_delete_term( $this->ids['furniture'], 'product_cat' );
+		$this->assertArrayNotHasKey( $this->ids['furniture'], get_option( 'perfmto_category_rules' ) );
+		$this->expect( $this->rule( 'sofa' ), 2, 2, 'category:' . $this->ids['sale'] );
+		$this->assertNull( $this->rule( 'walnut_shelf' ) );
+	}
+
+	public function test_tie_picks_the_lower_term_id() {
+		$map = array(
+			$this->ids['sale']      => array(
+				'from' => 10,
+				'to'   => 15,
+				'when' => 'always',
+			),
+			$this->ids['furniture'] => array(
+				'from' => 10,
+				'to'   => 15,
+				'when' => 'always',
+			),
+		);
+		update_option( 'perfmto_category_rules', $map, false );
+		\Performant\MadeToOrder\CategoryRules::reset_cache();
+		$low = min( $this->ids['sale'], $this->ids['furniture'] );
+		$this->expect( $this->rule( 'sofa' ), 10, 15, 'category:' . $low );
 	}
 }

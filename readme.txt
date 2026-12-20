@@ -23,6 +23,10 @@ Under WooCommerce → Made to Order you set the working days, the cut-off time, 
 
 Under WooCommerce → Made to Order. "Not made to order" turns the rules off for that product.
 
+= How do I see how a date is worked out? =
+
+Under WooCommerce → Made to Order, use "Check a date": enter a date, a time and a making time, and it lists every day from day zero to the latest date, marking closed days and days not worked. It changes nothing.
+
 == Changelog ==
 
 = 0.1.0 =

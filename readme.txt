@@ -31,6 +31,9 @@ Under WooCommerce → Made to Order, use "Check a date": enter a date, a time an
 
 Product pages are often kept by a page cache, and a date on a cached page would go out of date. Working days stay true. If you use a page cache, clear it after you change a making time.
 
+= How do I show the making time on a block theme? =
+Edit the Single Product template and add the Made to Order block where you want the line. On a classic theme the line appears by itself, or you can put the shortcode `[performant_made_to_order]` in a product's description. Add `id="123"` to show another product's line. The line shows once per product on a page. If you deactivate the plugin, WordPress shows the shortcode as plain text and the block shows nothing.
+
 == Changelog ==
 
 = 0.1.0 =

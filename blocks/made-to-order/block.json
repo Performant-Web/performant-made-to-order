@@ -1,0 +1,13 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "performant/made-to-order",
+	"title": "Made to Order",
+	"category": "woocommerce",
+	"description": "Shows how many working days a product takes to make.",
+	"textdomain": "performant-made-to-order-for-woocommerce",
+	"attributes": {},
+	"usesContext": [ "postId", "postType" ],
+	"supports": { "html": false },
+	"editorScript": "file:./index.js"
+}

@@ -206,6 +206,8 @@ class ScreenTest extends WP_UnitTestCase {
 	}
 
 	public function test_query_budget(): void {
+		// A real site was activated, so the one-time first-open setup (SPEC §11) is not what the budget measures.
+		\Performant\MadeToOrder\Lifecycle::activate();
 		update_option( 'perfmto_closed', array_fill( 0, 100, array( 'from' => '2027-01-01', 'to' => '', 'yearly' => false ) ) );
 		global $wpdb;
 		$wpdb->queries = array();

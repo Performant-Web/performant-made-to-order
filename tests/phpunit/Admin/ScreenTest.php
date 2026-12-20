@@ -11,6 +11,8 @@ namespace Performant\MadeToOrder\Tests\Admin;
 
 use Performant\MadeToOrder\Admin\Screen;
 use Performant\MadeToOrder\ClosedDates;
+use Performant\MadeToOrder\Overdue;
+use Performant\MadeToOrder\Tests\OverdueTest;
 use Performant\MadeToOrder\Settings;
 use WP_UnitTestCase;
 
@@ -41,6 +43,9 @@ class ScreenTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		remove_all_filters( 'perfmto_now' );
+		remove_all_filters( 'pre_wp_mail' );
+		delete_option( 'woocommerce_custom_orders_table_enabled' );
 		$_POST = array();
 		$_GET  = array();
 		parent::tear_down();
@@ -198,9 +203,83 @@ class ScreenTest extends WP_UnitTestCase {
 		wp_cache_flush();
 		$wpdb->queries = array();
 		$this->html();
-		$ours = array_filter( $wpdb->queries, static fn( $q ) => false !== strpos( $q[2], 'Performant\\MadeToOrder' ) );
-			$this->assertGreaterThanOrEqual( 1, count( $ours ), 'No query of ours ran: the budget test measured nothing.' );
+		// SPEC §10: a query of ours has our namespace in its stack, except inside WooCommerce's own order functions.
+		$ours = array_filter( $wpdb->queries, static fn( $q ) => false !== strpos( $q[2], 'Performant\\MadeToOrder' ) && ! preg_match( '/\b(wc_get_orders?|OrderUtil::|CustomOrdersTableController|WC_Order)/', $q[2] ) );
+		$this->assertGreaterThanOrEqual( 1, count( $ours ), 'No query of ours ran: the budget test measured nothing.' );
 		$this->assertLessThanOrEqual( 8, count( $ours ) );
+	}
+
+	/**
+	 * Today is 2027-02-01 in the store; WooCommerce sends no email.
+	 */
+	private function overdue_clock(): void {
+		if ( ! class_exists( 'WC_Order' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+		add_filter( 'pre_wp_mail', '__return_true' );
+		add_filter( 'perfmto_now', static fn() => new \DateTimeImmutable( '2027-02-01 10:00', wp_timezone() ) );
+	}
+
+	/**
+	 * Runs on both order stores.
+	 *
+	 * @dataProvider stores
+	 * @param string $hpos The HPOS option value.
+	 */
+	public function test_overdue_list_20_rows_and_more( string $hpos ): void {
+		$this->overdue_clock();
+		OverdueTest::use_store( $hpos );
+		$ids  = OverdueTest::make_25();
+		$html = $this->html();
+		$this->assertStringContainsString( '<h2>Overdue orders</h2>', $html );
+		$this->assertSame( 20, preg_match_all( '#<td><a href="[^"]*">\#\d+</a></td>#', $html ) );
+		$this->assertStringContainsString( '5 more', $html );
+		$this->assertStringContainsString( 'Guest', $html );
+		$first = strpos( $html, '>#' . $ids[0] . '</a>' );
+		$this->assertNotFalse( $first );
+		$this->assertLessThan( strpos( $html, '>#' . $ids[19] . '</a>' ), $first );
+		$this->assertStringNotContainsString( '>#' . $ids[20] . '</a>', $html );
+		$this->assertLessThan( strpos( $html, '<form method="post"' ), strpos( $html, 'Overdue orders' ) );
+	}
+
+	/**
+	 * Both order stores.
+	 *
+	 * @return array<string,array<int,string>>
+	 */
+	public static function stores(): array {
+		return OverdueTest::stores();
+	}
+
+	public function test_no_overdue_no_list(): void {
+		$this->overdue_clock();
+		OverdueTest::order( 'processing', '2027-02-01', '2026-12-01 10:00' );
+		OverdueTest::order( 'completed', '2027-01-01', '2026-12-01 10:00' );
+		$this->assertStringNotContainsString( 'Overdue orders', $this->html() );
+	}
+
+	public function test_customer_name_company_or_guest(): void {
+		$this->overdue_clock();
+		$order = wc_create_order();
+		$this->assertSame( 'Guest', Overdue::customer( $order ) );
+		$order->set_billing_company( 'Acme' );
+		$this->assertSame( 'Acme', Overdue::customer( $order ) );
+		$order->set_billing_first_name( 'Ada' );
+		$order->set_billing_last_name( 'Lovelace' );
+		$this->assertSame( 'Ada Lovelace', Overdue::customer( $order ) );
+	}
+
+	/**
+	 * Runs on both order stores.
+	 *
+	 * @dataProvider stores
+	 * @param string $hpos The HPOS option value.
+	 */
+	public function test_query_budget_with_25_overdue( string $hpos ): void {
+		$this->overdue_clock();
+		OverdueTest::use_store( $hpos );
+		OverdueTest::make_25();
+		$this->test_query_budget();
 	}
 
 	public function test_keep_data_unticked_stores_false(): void {

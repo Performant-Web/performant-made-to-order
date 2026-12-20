@@ -9,6 +9,7 @@ namespace Performant\MadeToOrder\Admin;
 
 use Performant\MadeToOrder\ClosedDates;
 use Performant\MadeToOrder\Calendar;
+use Performant\MadeToOrder\Overdue;
 use Performant\MadeToOrder\Plugin;
 use Performant\MadeToOrder\Settings;
 use Performant\MadeToOrder\Wording;
@@ -65,8 +66,10 @@ final class Screen {
 		if ( ! current_user_can( self::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'performant-made-to-order-for-woocommerce' ), '', array( 'response' => 403 ) );
 		}
-		$flash = Settings::take_flash( 'screen', 0 );
-		$view  = array(
+		$now     = Plugin::now();
+		$overdue = Overdue::find( $now->format( 'Y-m-d' ) );
+		$flash   = Settings::take_flash( 'screen', 0 );
+		$view    = array(
 			'settings' => Settings::get(),
 			'errors'   => isset( $flash['errors'] ) && is_array( $flash['errors'] ) ? $flash['errors'] : array(),
 			'failed'   => isset( $flash['closed'] ) && is_array( $flash['closed'] ) ? $flash['closed'] : array(),
@@ -74,7 +77,7 @@ final class Screen {
 			'saved'    => isset( $_GET['perfmto_saved'] ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a notice.
 		);
 		include __DIR__ . '/views/settings-form.php';
-		$check = self::check_result( $_GET, Plugin::now() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only; every value is checked in check_result().
+		$check = self::check_result( $_GET, $now ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only; every value is checked in check_result().
 		include __DIR__ . '/views/check-a-date.php';
 	}
 

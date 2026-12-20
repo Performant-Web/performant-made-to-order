@@ -27,4 +27,20 @@ test.describe( 'Settings screen', () => {
 		await expect( page.locator( 'input[value="2026-12-31"]' ) ).toBeVisible();
 		await expect( page.getByLabel( 'Cut-off time' ) ).toHaveValue( '14:00' );
 	} );
+
+	test( 'Check a date shows the earliest and latest dates and the days between', async ( { page } ) => {
+		await page.goto( OUR_SCREEN ?? '' );
+		await page.getByLabel( 'Saturday' ).uncheck();
+		await page.getByRole( 'button', { name: 'Save changes' } ).click();
+		await expect( page.getByText( 'Settings saved.' ) ).toBeVisible();
+
+		await page.getByLabel( 'Date', { exact: true } ).fill( '2027-01-13' );
+		await page.getByLabel( 'Time', { exact: true } ).fill( '10:00' );
+		await page.getByLabel( 'Making time, working days' ).fill( '5' );
+		await page.locator( '#perfmto-check-to' ).fill( '7' );
+		await page.getByRole( 'button', { name: 'Check', exact: true } ).click();
+		await expect( page.getByText( 'Earliest: Wed Jan 20, 2027' ) ).toBeVisible();
+		await expect( page.getByText( 'Latest: Fri Jan 22, 2027' ) ).toBeVisible();
+		await expect( page.getByText( 'Thu Jan 14, 2027: working day 1' ) ).toBeVisible();
+	} );
 } );

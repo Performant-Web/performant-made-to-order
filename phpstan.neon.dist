@@ -24,3 +24,6 @@ parameters:
 		-
 			message: '#WC_Product|wc_get_product#'
 			path: src/Front/ProductLine.php
+		-
+			message: '#WC_Product|wc_get_product#'
+			path: src/Front/Embed.php

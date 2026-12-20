@@ -30,6 +30,9 @@ final class Plugin {
 
 		Lifecycle::register();
 
+		// SPEC §11: the block and shortcode stay registered without WooCommerce and print nothing.
+		Front\Embed::register();
+
 		$unmet = Requirements::woocommerce_unmet( defined( 'WC_VERSION' ) ? WC_VERSION : null );
 		if ( null !== $unmet ) {
 			// SPEC §11: say so on the Plugins screen and register nothing else.

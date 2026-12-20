@@ -1,0 +1,92 @@
+<?php
+/**
+ * Embed: the block and the shortcode.
+ *
+ * @package Performant\MadeToOrder
+ */
+
+namespace Performant\MadeToOrder\Tests;
+
+use Performant\MadeToOrder\Front\Embed;
+use Performant\MadeToOrder\Front\ProductLine;
+
+/**
+ * Covers Embed.
+ */
+class EmbedTest extends \WP_UnitTestCase {
+
+	private const SENTENCE = '<p class="perfmto-making-time">Usually ready to ship in 5–7 working days.</p>';
+
+	/**
+	 * Fixture ids.
+	 *
+	 * @var array<string,int>
+	 */
+	private $ids = array();
+
+	public function set_up() {
+		parent::set_up();
+		if ( ! class_exists( 'WC_Product_Simple' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+		$this->ids = Fixture::create();
+		ProductLine::reset();
+	}
+
+	public function tear_down() {
+		ProductLine::reset();
+		parent::tear_down();
+	}
+
+	public function test_registered() {
+		$this->assertTrue( shortcode_exists( 'performant_made_to_order' ) );
+		$this->assertTrue( \WP_Block_Type_Registry::get_instance()->is_registered( 'performant/made-to-order' ) );
+	}
+
+	public function test_block_has_no_front_end_assets() {
+		$type = \WP_Block_Type_Registry::get_instance()->get_registered( 'performant/made-to-order' );
+		$this->assertSame( array(), $type->view_script_handles );
+		$this->assertSame( array(), $type->style_handles );
+	}
+
+	public function test_shortcode_with_id() {
+		$this->assertSame( self::SENTENCE, do_shortcode( '[performant_made_to_order id="' . $this->ids['oak_table'] . '"]' ) );
+	}
+
+	public function test_shortcode_with_bad_ids() {
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$this->assertSame( '', do_shortcode( '[performant_made_to_order id="' . $page . '"]' ) );
+		$this->assertSame( '', do_shortcode( '[performant_made_to_order id="999999"]' ) );
+	}
+
+	public function test_shortcode_outside_a_product() {
+		$this->assertSame( '', do_shortcode( '[performant_made_to_order]' ) );
+	}
+
+	public function test_block_with_context() {
+		$html = render_block( array( 'blockName' => 'performant/made-to-order' ) );
+		$this->assertSame( '', $html );
+
+		$block = new \WP_Block(
+			array( 'blockName' => 'performant/made-to-order' ),
+			array(
+				'postId'   => $this->ids['oak_table'],
+				'postType' => 'product',
+			)
+		);
+		$this->assertSame( self::SENTENCE, $block->render() );
+	}
+
+	public function test_once_per_product() {
+		$id = $this->ids['oak_table'];
+		$this->assertSame( self::SENTENCE, do_shortcode( '[performant_made_to_order id="' . $id . '"]' ) );
+		$block = new \WP_Block(
+			array( 'blockName' => 'performant/made-to-order' ),
+			array(
+				'postId'   => $id,
+				'postType' => 'product',
+			)
+		);
+		$this->assertSame( '', $block->render() );
+	}
+}

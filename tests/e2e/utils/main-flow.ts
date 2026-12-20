@@ -5,7 +5,7 @@ import { submitLoginForm } from './login';
 // The org pain suite's main flow (QUALITY §3): log in and edit a page in the block editor. The PR that
 // adds the plugin's screen sets OUR_SCREEN to its path (WooCommerce → Made to Order, §9), and the flow opens it too.
 export const PLUGIN = 'performant-made-to-order-for-woocommerce/performant-made-to-order-for-woocommerce';
-export const OUR_SCREEN: string | null = null;
+export const OUR_SCREEN: string | null = '/wp-admin/admin.php?page=performant-made-to-order';
 
 type Fixtures = { browser: Browser; page: Page; admin: Admin; editor: Editor; requestUtils: RequestUtils };
 

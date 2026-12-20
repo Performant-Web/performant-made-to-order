@@ -1,0 +1,30 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { OUR_SCREEN } from './utils/main-flow';
+
+test.use( { javaScriptEnabled: false } );
+
+// SPEC §12 screen.spec: the settings form's main flow, with JavaScript off.
+test.describe( 'Settings screen', () => {
+	test( 'saves, then refuses a bad closed row and keeps the earlier values', async ( { page } ) => {
+		await page.goto( OUR_SCREEN ?? '' );
+		await page.getByLabel( 'Saturday' ).check();
+		await page.getByLabel( 'Cut-off time' ).selectOption( '14:00' );
+		await page.locator( 'input[name="perfmto[closed][0][from]"]' ).fill( '2027-07-01' );
+		await page.locator( 'input[name="perfmto[closed][0][yearly]"]' ).check();
+		await page.getByLabel( 'Store default' ).fill( '4' );
+		await page.getByRole( 'button', { name: 'Save changes' } ).click();
+		await expect( page.getByText( 'Settings saved.' ) ).toBeVisible();
+		await expect( page.getByLabel( 'Saturday' ) ).toBeChecked();
+		await expect( page.getByLabel( 'Cut-off time' ) ).toHaveValue( '14:00' );
+		await expect( page.locator( 'input[name="perfmto[closed][0][from]"]' ) ).toHaveValue( '2027-07-01' );
+		await expect( page.getByLabel( 'Store default' ) ).toHaveValue( '4' );
+
+		await page.locator( 'input[name="perfmto[closed][1][from]"]' ).fill( '2027-01-01' );
+		await page.locator( 'input[name="perfmto[closed][1][to]"]' ).fill( '2026-12-31' );
+		await page.getByRole( 'button', { name: 'Save changes' } ).click();
+		await expect( page.getByText( 'The end date must be on or after the start date.' ) ).toBeVisible();
+		await expect( page.locator( 'input[value="2027-01-01"]' ) ).toBeVisible();
+		await expect( page.locator( 'input[value="2026-12-31"]' ) ).toBeVisible();
+		await expect( page.getByLabel( 'Cut-off time' ) ).toHaveValue( '14:00' );
+	} );
+} );

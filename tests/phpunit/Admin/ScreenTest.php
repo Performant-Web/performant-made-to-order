@@ -1,0 +1,201 @@
+<?php
+/**
+ * Screen: the save action and the rendered form.
+ *
+ * @package Performant\MadeToOrder
+ */
+
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, WordPress.Security, WordPress.WP.EnqueuedResources, WordPress.NamingConventions.PrefixAllGlobals, Generic.Formatting.MultipleStatementAlignment -- Test code.
+
+namespace Performant\MadeToOrder\Tests\Admin;
+
+use Performant\MadeToOrder\Admin\Screen;
+use Performant\MadeToOrder\ClosedDates;
+use Performant\MadeToOrder\Settings;
+use WP_UnitTestCase;
+
+/**
+ * Covers Admin\Screen.
+ */
+class ScreenTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		$admin = self::factory()->user->create_and_get( array( 'role' => 'administrator' ) );
+		$admin->add_cap( 'manage_woocommerce' );
+		wp_set_current_user( $admin->ID );
+		add_filter(
+			'wp_redirect',
+			static function ( $location ) {
+				throw new \RuntimeException( 'redirect:' . $location );
+			}
+		);
+		add_filter(
+			'wp_die_handler',
+			static function () {
+				return static function ( $message, $title = '', $args = array() ) {
+					throw new \WPDieException( 'die:' . ( is_array( $args ) ? ( $args['response'] ?? 0 ) : $args ) );
+				};
+			}
+		);
+	}
+
+	public function tear_down() {
+		$_POST = array();
+		$_GET  = array();
+		parent::tear_down();
+	}
+
+	private function submit( array $input, bool $nonce = true ): string {
+		$token                = $nonce ? wp_create_nonce( 'perfmto_save' ) : 'bad';
+		$_POST                = array( 'perfmto' => wp_slash( $input ), '_wpnonce' => $token );
+		$_REQUEST['_wpnonce'] = $token;
+		try {
+			Screen::save();
+		} catch ( \RuntimeException $e ) {
+			return $e->getMessage();
+		}
+		return '';
+	}
+
+	private function good(): array {
+		return array(
+			'weekdays'     => array_fill_keys( array( 1, 2, 3, 4, 5, 6 ), '1' ),
+			'cutoff'       => '14:00',
+			'default_from' => '4',
+			'default_to'   => '',
+			'default_when' => 'always',
+			'cart_label'   => 'Ready by',
+		);
+	}
+
+	public function test_saves_values_and_redirects(): void {
+		$redirect = $this->submit( $this->good() + array( 'keep_data' => '1' ) );
+		$this->assertStringContainsString( 'page=performant-made-to-order', $redirect );
+		$s = Settings::get();
+		$this->assertTrue( $s['weekdays'][6] );
+		$this->assertFalse( $s['weekdays'][7] );
+		$this->assertSame( '14:00', $s['cutoff'] );
+		$this->assertSame( 4, $s['default_to'] );
+		$this->assertSame( 'Ready by', $s['cart_label'] );
+		$this->assertNotSame( '', $s['saved_at'] );
+		$this->assertSame( '1', get_option( 'perfmto_keep_data' ) );
+	}
+
+	public function test_no_weekday_keeps_earlier_ones(): void {
+		$input = $this->good();
+		unset( $input['weekdays'] );
+		$this->submit( $input );
+		$this->assertTrue( Settings::get()['weekdays'][1] );
+		$this->assertFalse( Settings::get()['weekdays'][6] );
+		$this->assertSame( '14:00', Settings::get()['cutoff'] );
+		$flash = Settings::take_flash( 'screen', 0 );
+		$this->assertSame( 'Tick at least one working day.', $flash['errors']['weekdays'] );
+	}
+
+	public function test_closed_rows_saved_and_failed(): void {
+		$input           = $this->good();
+		$input['closed'] = array(
+			array( 'from' => '2027-01-01', 'to' => '2028-01-02' ),
+			array( 'from' => '2027-07-01', 'to' => '' ),
+		);
+		$this->submit( $input );
+		$this->assertCount( 1, ClosedDates::stored() );
+		$this->assertSame( '2027-07-01', ClosedDates::stored()[0]['from'] );
+		$flash = Settings::take_flash( 'screen', 0 );
+		$this->assertSame( 'A closed range can be 366 days at most, counting both ends.', $flash['closed'][0]['error'] );
+		$this->assertSame( '2028-01-02', $flash['closed'][0]['row']['to'] );
+	}
+
+	public function test_remove_deletes_row(): void {
+		ClosedDates::save( array( array( 'from' => '2027-07-01' ) ) );
+		$input           = $this->good();
+		$input['closed'] = array( array( 'from' => '2027-07-01', 'to' => '', 'remove' => '1' ) );
+		$this->submit( $input );
+		$this->assertSame( array(), ClosedDates::stored() );
+	}
+
+	public function test_long_label_keeps_earlier(): void {
+		$this->submit( $this->good() );
+		$input               = $this->good();
+		$input['cart_label'] = str_repeat( 'a', 61 );
+		$this->submit( $input );
+		$this->assertSame( 'Ready by', Settings::get()['cart_label'] );
+		$flash = Settings::take_flash( 'screen', 0 );
+		$this->assertSame( 'The label must be 1 to 60 characters.', $flash['errors']['cart_label'] );
+	}
+
+	public function test_refused_without_capability(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		try {
+			$this->submit( $this->good() );
+			$this->fail( 'Expected 403' );
+		} catch ( \WPDieException $e ) {
+			$this->assertSame( 'die:403', $e->getMessage() );
+		}
+		$this->assertSame( '', Settings::get()['cutoff'] );
+	}
+
+	public function test_filtered_capability_refuses_shop_manager(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		add_filter( 'perfmto_capability', static fn() => 'manage_options' );
+		try {
+			$this->submit( $this->good() );
+			$this->fail( 'Expected 403' );
+		} catch ( \WPDieException $e ) {
+			$this->assertSame( 'die:403', $e->getMessage() );
+		}
+		$this->assertSame( '', Settings::get()['cutoff'] );
+	}
+
+	public function test_bad_nonce_refused(): void {
+		try {
+			$this->submit( $this->good(), false );
+			$this->fail( 'Expected 403' );
+		} catch ( \WPDieException $e ) {
+			$this->assertStringContainsString( '403', $e->getMessage() );
+		}
+		$this->assertSame( '', Settings::get()['cutoff'] );
+	}
+
+	private function html(): string {
+		ob_start();
+		Screen::render();
+		return (string) ob_get_clean();
+	}
+
+	public function test_render_shows_errors_and_failed_rows(): void {
+		Settings::flash(
+			'screen',
+			0,
+			array(
+				'errors' => array( 'cart_label' => 'Bad label' ),
+				'closed' => array( array( 'row' => array( 'from' => '2027-01-01', 'to' => '2026-12-31', 'yearly' => false ), 'error' => 'Row bad' ) ),
+			)
+		);
+		$html = $this->html();
+		$this->assertStringContainsString( 'id="perfmto-error-cart_label" role="alert">Bad label', $html );
+		$this->assertStringContainsString( 'aria-describedby="perfmto-error-cart_label"', $html );
+		$this->assertStringContainsString( 'value="2026-12-31"', $html );
+		$this->assertStringContainsString( 'Row bad', $html );
+		$this->assertStringNotContainsString( '<script', $html );
+		$this->assertStringNotContainsString( '<link rel="stylesheet"', $html );
+	}
+
+	public function test_one_empty_row_with_99_stored(): void {
+		update_option( 'perfmto_closed', array_fill( 0, 99, array( 'from' => '2027-01-01', 'to' => '', 'yearly' => false ) ) );
+		$this->assertSame( 100, substr_count( $this->html(), 'name="perfmto[closed][' ) / 4 );
+	}
+
+	public function test_query_budget(): void {
+		update_option( 'perfmto_closed', array_fill( 0, 100, array( 'from' => '2027-01-01', 'to' => '', 'yearly' => false ) ) );
+		global $wpdb;
+		$wpdb->queries = array();
+		if ( ! defined( 'SAVEQUERIES' ) ) {
+			define( 'SAVEQUERIES', true );
+		}
+		$this->html();
+		$ours = array_filter( $wpdb->queries, static fn( $q ) => false !== strpos( $q[2], 'Performant\\MadeToOrder' ) );
+		$this->assertLessThanOrEqual( 8, count( $ours ) );
+	}
+}

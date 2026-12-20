@@ -229,7 +229,7 @@ class Settings {
 	 *
 	 * @return string[]
 	 */
-	private static function cutoff_choices(): array {
+	public static function cutoff_choices(): array {
 		$times = array();
 		for ( $minutes = 0; $minutes < 1440; $minutes += 15 ) {
 			$times[] = sprintf( '%02d:%02d', intdiv( $minutes, 60 ), $minutes % 60 );

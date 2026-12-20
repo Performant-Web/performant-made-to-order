@@ -23,6 +23,29 @@ class Rules {
 	 * @return array{from:int,to:int,when:string,source:string}|null
 	 */
 	public static function for_product( WC_Product $product, int $quantity ): ?array {
+		return self::applicable( $product, $quantity, true );
+	}
+
+	/**
+	 * Like for_product() at quantity 0, but a rule that applies only on backorder gives null without testing
+	 * stock: on a product page each option's stock differs (SPEC §8 F3). Used for variations only.
+	 *
+	 * @param WC_Product $product The variation.
+	 * @return array{from:int,to:int,when:string,source:string}|null
+	 */
+	public static function for_product_page( WC_Product $product ): ?array {
+		return self::applicable( $product, 0, false );
+	}
+
+	/**
+	 * The shared steps of for_product() and for_product_page().
+	 *
+	 * @param WC_Product $product    The product or variation.
+	 * @param int        $quantity   The line's quantity.
+	 * @param bool       $test_stock Whether a backorder rule is tested against stock (else it is dropped).
+	 * @return array{from:int,to:int,when:string,source:string}|null
+	 */
+	private static function applicable( WC_Product $product, int $quantity, bool $test_stock ): ?array {
 		if ( $product->is_type( array( 'grouped', 'external' ) ) || ! $product->is_purchasable() || 'outofstock' === $product->get_stock_status() ) {
 			return null;
 		}
@@ -41,7 +64,7 @@ class Rules {
 		if ( null === $rule ) {
 			return null;
 		}
-		if ( 'backorder' === $rule['when'] && ! $product->is_on_backorder( $quantity ) ) {
+		if ( 'backorder' === $rule['when'] && ( ! $test_stock || ! $product->is_on_backorder( $quantity ) ) ) {
 			return null;
 		}
 		return $rule;

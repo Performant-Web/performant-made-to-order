@@ -38,6 +38,22 @@ final class Plugin {
 	}
 
 	/**
+	 * The one clock: the moment for this request, in store time (SPEC §8 F2 step 1, §9). Each entry point calls
+	 * it once and passes the result on, so one request never sees two moments. The lab sets it with the filter.
+	 */
+	public static function now(): \DateTimeImmutable {
+		$zone = wp_timezone();
+		$now  = apply_filters( 'perfmto_now', new \DateTimeImmutable( 'now', $zone ) );
+
+		// A filter that returns anything else is ignored, so a bad callback cannot break the clock.
+		if ( ! $now instanceof \DateTimeImmutable ) {
+			$now = new \DateTimeImmutable( 'now', $zone );
+		}
+
+		return $now->setTimezone( $zone );
+	}
+
+	/**
 	 * Tell WooCommerce the plugin works with its order tables (HPOS) and the cart and checkout blocks
 	 * (STANDARDS §7.3).
 	 */

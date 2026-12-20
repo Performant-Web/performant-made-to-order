@@ -38,6 +38,10 @@ Product pages are often kept by a page cache, and a date on a cached page would 
 = How do I show the making time on a block theme? =
 Edit the Single Product template and add the Made to Order block where you want the line. On a classic theme the line appears by itself, or you can put the shortcode `[performant_made_to_order]` in a product's description. Add `id="123"` to show another product's line. The line shows once per product on a page. If you deactivate the plugin, WordPress shows the shortcode as plain text and the block shows nothing.
 
+= Can customers see the estimate on their order and in emails? =
+
+Not unless you switch it on. Under WooCommerce → Made to Order, tick "Show the estimate on the customer's order and in WooCommerce's order emails". The line then appears under each item on the order page and in WooCommerce's own order emails. The plugin never sends an email itself. On the order screen in the admin, you always see the estimate recorded at checkout.
+
 == Changelog ==
 
 = 0.1.0 =

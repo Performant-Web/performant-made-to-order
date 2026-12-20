@@ -1,0 +1,16 @@
+{
+	"_note": "Settings for the factory's WordPress.org readiness check (factory WPORG.md, factory#123). bannedTags: competitors named in SPEC.md section 4, never used as readme tags. allowedHosts: hosts the code may name without a readme 'External services' entry.",
+	"bannedTags": [
+		"wpc estimated delivery date for woocommerce",
+		"estimated delivery date per product for woocommerce",
+		"estimated delivery for woocommerce",
+		"quickshipd",
+		"product lead time",
+		"delivery lead time",
+		"woocommerce lead time",
+		"stock manager for woocommerce",
+		"atum inventory management",
+		"pre-orders for woocommerce"
+	],
+	"allowedHosts": []
+}

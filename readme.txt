@@ -1,0 +1,19 @@
+=== Performant Made to Order for WooCommerce ===
+Tags: lead time, made to order, processing time, backorder, woocommerce
+Requires at least: 6.8
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Show how long made-to-order products take: working days on the product page, an estimated ready-to-ship date in the cart and on the order.
+
+== Description ==
+
+Performant Made to Order for WooCommerce is in development and not yet released.
+
+== Changelog ==
+
+= 0.1.0 =
+* In development.

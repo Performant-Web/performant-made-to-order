@@ -5,6 +5,7 @@
  * @package Performant\MadeToOrder
  *
  * @var array<string,mixed> $view settings, errors, failed, stored, saved.
+ * @var array{orders: WC_Order[], total: int} $overdue From Overdue::find(), for views/overdue.php.
  */
 
 use Performant\MadeToOrder\Admin\Screen;
@@ -78,6 +79,8 @@ $perfmto_cart = '' === (string) $perfmto_s['cart_label'] ? Wording::default_cart
 			<div class="notice notice-success" data-perfmto-notice><p><?php esc_html_e( 'Settings saved.', 'performant-made-to-order-for-woocommerce' ); ?></p></div>
 		<?php endif; ?>
 	<?php endif; ?>
+
+	<?php require __DIR__ . '/overdue.php'; ?>
 
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 		<input type="hidden" name="action" value="<?php echo esc_attr( Screen::ACTION ); ?>">

@@ -36,3 +36,12 @@ parameters:
 		-
 			message: '#WC_Product|wc_get_product#'
 			path: src/Front/Embed.php
+		-
+			message: '#WC_Order|wc_get_orders|OrderUtil|unresolvable type#'
+			path: src/Overdue.php
+		-
+			message: '#WC_Order#'
+			path: src/Admin/views/overdue.php
+		-
+			message: '#WC_Order#'
+			path: src/Admin/views/settings-form.php

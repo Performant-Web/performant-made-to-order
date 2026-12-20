@@ -46,6 +46,7 @@ final class Plugin {
 		}
 
 		CategoryRules::register();
+		Cart\ItemData::register();
 
 		if ( ! is_admin() ) {
 			Front\ProductLine::register();

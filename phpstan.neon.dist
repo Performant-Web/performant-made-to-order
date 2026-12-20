@@ -22,6 +22,9 @@ parameters:
 			message: '#WC_Product|wc_get_product|woocommerce_wp_#'
 			path: src/Admin/ProductFields.php
 		-
+			message: '#WC_Product|wc_get_product|is_checkout#'
+			path: src/Cart/ItemData.php
+		-
 			message: '#WC_Product|wc_get_product#'
 			path: src/Front/ProductLine.php
 		-

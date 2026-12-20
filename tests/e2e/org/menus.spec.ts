@@ -8,7 +8,9 @@ const PLUGIN = 'performant-made-to-order-for-woocommerce/performant-made-to-orde
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [
+	{ key: 'admin.php?page=wc-admin → admin.php?page=performant-made-to-order', label: 'Made to Order' },
+];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );

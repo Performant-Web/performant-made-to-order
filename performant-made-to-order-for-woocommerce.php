@@ -38,4 +38,5 @@ if ( ! Performant\MadeToOrder\Requirements::are_met( PHP_VERSION, get_bloginfo( 
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\MadeToOrder\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( PERFMTO_FILE, array( Performant\MadeToOrder\Lifecycle::class, 'activate' ) );
 add_action( 'plugins_loaded', array( Performant\MadeToOrder\Plugin::class, 'boot' ) );

@@ -1,0 +1,97 @@
+<?php
+/**
+ * Activation defaults and declarations (SPEC §14).
+ *
+ * @package Performant\MadeToOrder
+ */
+
+namespace Performant\MadeToOrder\Tests;
+
+use Performant\MadeToOrder\Lifecycle;
+use Performant\MadeToOrder\Plugin;
+use Performant\MadeToOrder\Settings;
+use WP_UnitTestCase;
+
+/**
+ * Covers Lifecycle.
+ */
+class LifecycleTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		delete_option( 'perfmto_settings' );
+		delete_option( 'perfmto_db_version' );
+		delete_option( 'perfmto_category_rules' );
+	}
+
+	private function autoloads( string $option ): bool {
+		global $wpdb;
+		wp_cache_flush();
+		return in_array( $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", $option ) ), array( 'yes', 'on', 'auto-on' ), true ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+
+	public function test_activate_adds_defaults_and_version_autoloaded() {
+		Lifecycle::activate();
+		$this->assertSame( Settings::defaults(), get_option( 'perfmto_settings' ) );
+		$this->assertSame( '', get_option( 'perfmto_settings' )['product_text'] );
+		$this->assertSame( '', get_option( 'perfmto_settings' )['cart_label'] );
+		$this->assertSame( '1', get_option( 'perfmto_db_version' ) );
+		$this->assertTrue( $this->autoloads( 'perfmto_settings' ) );
+		$this->assertTrue( $this->autoloads( 'perfmto_db_version' ) );
+		$this->assertFalse( get_option( 'perfmto_keep_data' ) );
+	}
+
+	public function test_activate_keeps_saved_values_and_adds_missing_keys() {
+		$saved = array_merge(
+			Settings::defaults(),
+			array(
+				'cutoff'     => '14:00',
+				'cart_label' => 'Ready by',
+				'saved_at'   => '2026-01-01T00:00:00Z',
+			)
+		);
+		unset( $saved['auto_place'] );
+		update_option( 'perfmto_settings', $saved );
+
+		Lifecycle::activate();
+		$once = get_option( 'perfmto_settings' );
+		Lifecycle::activate();
+
+		$this->assertSame( '14:00', $once['cutoff'] );
+		$this->assertSame( 'Ready by', $once['cart_label'] );
+		$this->assertTrue( $once['auto_place'] );
+		$this->assertSame( '2026-01-01T00:00:00Z', $once['saved_at'] );
+		$this->assertSame( $once, get_option( 'perfmto_settings' ) );
+	}
+
+	public function test_has_category_rules_follows_the_rules_option() {
+		update_option( 'perfmto_category_rules', array( array( 'term' => 5 ) ) );
+		Lifecycle::activate();
+		$this->assertTrue( get_option( 'perfmto_settings' )['has_category_rules'] );
+
+		update_option( 'perfmto_category_rules', array() );
+		Lifecycle::activate();
+		$this->assertFalse( get_option( 'perfmto_settings' )['has_category_rules'] );
+
+		delete_option( 'perfmto_category_rules' );
+		Lifecycle::activate();
+		$this->assertFalse( get_option( 'perfmto_settings' )['has_category_rules'] );
+	}
+
+	public function test_newer_stored_version_is_left_alone() {
+		update_option( 'perfmto_db_version', '1' );
+		Lifecycle::ensure();
+		$this->assertSame( '1', get_option( 'perfmto_db_version' ) );
+	}
+
+	public function test_old_stored_version_is_brought_up_to_date() {
+		update_option( 'perfmto_db_version', '0' );
+		Lifecycle::ensure();
+		$this->assertSame( '1', get_option( 'perfmto_db_version' ) );
+	}
+
+	public function test_declarations_are_hooked_after_boot() {
+		Plugin::boot();
+		$this->assertNotFalse( has_action( 'before_woocommerce_init', array( Lifecycle::class, 'declare_woocommerce_compatibility' ) ) );
+	}
+}

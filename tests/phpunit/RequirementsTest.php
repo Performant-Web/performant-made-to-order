@@ -52,4 +52,25 @@ class RequirementsTest extends WP_UnitTestCase {
 		$this->assertSame( Requirements::MIN_PHP, $data['RequiresPHP'] );
 		$this->assertSame( Requirements::MIN_WP, $data['RequiresWP'] );
 	}
+
+	public function test_woocommerce_messages() {
+		$this->assertStringContainsString( 'to be active', Requirements::woocommerce_unmet( null ) );
+		$old = Requirements::woocommerce_unmet( '11.1.0' );
+		$this->assertStringContainsString( '11.2', $old );
+		$this->assertStringContainsString( '11.1.0', $old );
+		$this->assertNull( Requirements::woocommerce_unmet( '11.2.0' ) );
+		$this->assertNull( Requirements::woocommerce_unmet( '11.3.1' ) );
+	}
+
+	public function test_woocommerce_notice_prints_on_the_plugins_screen_only() {
+		set_current_screen( 'plugins' );
+		ob_start();
+		Requirements::print_woocommerce_notice( null );
+		$this->assertStringContainsString( 'data-perfmto-notice', (string) ob_get_clean() );
+
+		set_current_screen( 'dashboard' );
+		ob_start();
+		Requirements::print_woocommerce_notice( null );
+		$this->assertSame( '', ob_get_clean() );
+	}
 }

@@ -16,6 +16,7 @@ final class Requirements {
 
 	const MIN_PHP = '8.0';
 	const MIN_WP  = '6.8';
+	const MIN_WC  = '11.2';
 
 	/**
 	 * Whether the running versions meet the minimums. No translation calls, so it is safe while plugins load.
@@ -47,6 +48,49 @@ final class Requirements {
 			$unmet[] = sprintf( __( 'Performant Made to Order for WooCommerce needs WordPress %1$s or newer; this site runs %2$s.', 'performant-made-to-order-for-woocommerce' ), self::MIN_WP, $wp_version );
 		}
 		return $unmet;
+	}
+
+	/**
+	 * Why WooCommerce does not meet the minimum, or null when it does (CORE C1).
+	 *
+	 * @param string|null $wc_version Running WooCommerce version; null when it is not active.
+	 * @return string|null
+	 */
+	public static function woocommerce_unmet( ?string $wc_version ): ?string {
+		if ( null === $wc_version ) {
+			return __( 'Performant Made to Order for WooCommerce needs WooCommerce to be active.', 'performant-made-to-order-for-woocommerce' );
+		}
+		if ( version_compare( self::release( $wc_version ), self::MIN_WC, '<' ) ) {
+			/* translators: 1: required WooCommerce version, 2: running WooCommerce version. */
+			return sprintf( __( 'Performant Made to Order for WooCommerce needs WooCommerce %1$s or newer; this site runs %2$s.', 'performant-made-to-order-for-woocommerce' ), self::MIN_WC, $wc_version );
+		}
+		return null;
+	}
+
+	/**
+	 * Show the WooCommerce message on the Plugins screen only.
+	 *
+	 * @return void
+	 */
+	public static function render_woocommerce_notice() {
+		self::print_woocommerce_notice( defined( 'WC_VERSION' ) ? WC_VERSION : null );
+	}
+
+	/**
+	 * Print the WooCommerce message for a version, on the Plugins screen only.
+	 *
+	 * @param string|null $wc_version Running WooCommerce version; null when it is not active.
+	 * @return void
+	 */
+	public static function print_woocommerce_notice( ?string $wc_version ) {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'plugins' !== $screen->id ) {
+			return;
+		}
+		$message = self::woocommerce_unmet( $wc_version );
+		if ( null !== $message ) {
+			printf( '<div class="notice notice-error" data-perfmto-notice><p>%s</p></div>', esc_html( $message ) );
+		}
 	}
 
 	/**

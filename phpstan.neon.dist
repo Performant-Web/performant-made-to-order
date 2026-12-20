@@ -28,7 +28,7 @@ parameters:
 			message: '#WC_Order|WC_Product|wc_get_order|WC\(\)#'
 			path: src/Order/Recorder.php
 		-
-			message: '#WC_Order_Item#'
+			message: '#WC_Order|wc_get_order#'
 			path: src/Order/Display.php
 		-
 			message: '#WC_Product|wc_get_product#'

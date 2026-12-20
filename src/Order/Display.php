@@ -7,8 +7,10 @@
 
 namespace Performant\MadeToOrder\Order;
 
+use Performant\MadeToOrder\Plugin;
 use Performant\MadeToOrder\Settings;
 use Performant\MadeToOrder\Wording;
+use WC_Order;
 use WC_Order_Item;
 
 /**
@@ -18,6 +20,15 @@ class Display {
 
 	private const KEYS = array( '_perfmto_from_date', '_perfmto_to_date', '_perfmto_days', '_perfmto_source' );
 
+	public const COLUMN = 'perfmto_ready_by';
+
+	/**
+	 * Today's store date, worked out once per request for the orders list.
+	 *
+	 * @var string|null
+	 */
+	private static $today = null;
+
 	/**
 	 * Hook the order screen and WooCommerce's customer-facing order details and emails.
 	 */
@@ -25,6 +36,92 @@ class Display {
 		add_action( 'woocommerce_after_order_itemmeta', array( self::class, 'admin_line' ), 10, 2 );
 		add_filter( 'woocommerce_hidden_order_itemmeta', array( self::class, 'hide_keys' ) );
 		add_action( 'woocommerce_order_item_meta_end', array( self::class, 'customer_line' ), 10, 4 );
+		if ( is_admin() ) {
+			self::register_list();
+		}
+	}
+
+	/**
+	 * Hook the orders list column on both order storages (SPEC §15 question 4).
+	 */
+	public static function register_list(): void {
+		add_filter( 'manage_woocommerce_page_wc-orders_columns', array( self::class, 'add_column' ) );
+		add_action( 'manage_woocommerce_page_wc-orders_custom_column', array( self::class, 'order_cell' ), 10, 2 );
+		add_filter( 'manage_edit-shop_order_columns', array( self::class, 'add_column' ) );
+		add_action( 'manage_shop_order_posts_custom_column', array( self::class, 'post_cell' ), 10, 2 );
+	}
+
+	/**
+	 * Forget today's store date; the next cell works it out again.
+	 */
+	public static function reset(): void {
+		self::$today = null;
+	}
+
+	/**
+	 * Our column, right after Status, or at the end when the list has no Status column.
+	 *
+	 * @param mixed $columns The list's columns, key => title.
+	 * @return array<string,string>
+	 */
+	public static function add_column( $columns ): array {
+		$columns = is_array( $columns ) ? $columns : array();
+		$title   = __( 'Ready to ship (est.)', 'performant-made-to-order-for-woocommerce' );
+		$at      = array_search( 'order_status', array_keys( $columns ), true );
+		if ( false === $at ) {
+			$columns[ self::COLUMN ] = $title;
+			return $columns;
+		}
+		return array_slice( $columns, 0, $at + 1, true ) + array( self::COLUMN => $title ) + array_slice( $columns, $at + 1, null, true );
+	}
+
+	/**
+	 * A cell on the HPOS orders screen.
+	 *
+	 * @param mixed $column The column key.
+	 * @param mixed $order  The row's order.
+	 */
+	public static function order_cell( $column, $order = null ): void {
+		if ( self::COLUMN === $column && $order instanceof WC_Order ) {
+			echo self::cell( $order ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in cell().
+		}
+	}
+
+	/**
+	 * A cell on the legacy (posts) orders screen.
+	 *
+	 * @param mixed $column  The column key.
+	 * @param mixed $post_id The row's order id.
+	 */
+	public static function post_cell( $column, $post_id = 0 ): void {
+		if ( self::COLUMN !== $column ) {
+			return;
+		}
+		$order = wc_get_order( (int) $post_id );
+		if ( $order instanceof WC_Order ) {
+			echo self::cell( $order ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in cell().
+		}
+	}
+
+	/**
+	 * The cell's HTML: the recorded ready-to-ship date, "Overdue: <date>" in bold, or "—".
+	 *
+	 * @param WC_Order $order The order.
+	 */
+	public static function cell( WC_Order $order ): string {
+		$ready = (string) $order->get_meta( '_perfmto_ready_by' );
+		if ( ! self::is_date( $ready ) ) {
+			return '&mdash;';
+		}
+		if ( null === self::$today ) {
+			self::$today = Plugin::now()->format( 'Y-m-d' );
+		}
+		if ( 'processing' === $order->get_status() && $ready < self::$today ) {
+			/* translators: %s: the recorded ready-to-ship date, such as January 22, 2027. */
+			$text = sprintf( __( 'Overdue: %s', 'performant-made-to-order-for-woocommerce' ), Wording::date( $ready ) );
+			return '<strong>' . esc_html( $text ) . '</strong>';
+		}
+		return esc_html( Wording::date( $ready ) );
 	}
 
 	/**

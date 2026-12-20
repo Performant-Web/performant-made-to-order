@@ -27,6 +27,10 @@ Under WooCommerce → Made to Order.
 
 Under WooCommerce → Made to Order, use "Check a date": enter a date, a time and a making time, and it lists every day from day zero to the latest date, marking closed days and days not worked. It changes nothing.
 
+= Why do product pages show working days and not a date? =
+
+Product pages are often kept by a page cache, and a date on a cached page would go out of date. Working days stay true. If you use a page cache, clear it after you change a making time.
+
 == Changelog ==
 
 = 0.1.0 =

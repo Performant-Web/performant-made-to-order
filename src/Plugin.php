@@ -44,6 +44,10 @@ final class Plugin {
 
 		CategoryRules::register();
 
+		if ( ! is_admin() ) {
+			Front\ProductLine::register();
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

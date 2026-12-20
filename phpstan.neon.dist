@@ -25,6 +25,9 @@ parameters:
 			message: '#WC_Product|wc_get_product|is_checkout#'
 			path: src/Cart/ItemData.php
 		-
+			message: '#WC_Order|WC_Product|wc_get_order|WC\(\)#'
+			path: src/Order/Recorder.php
+		-
 			message: '#WC_Product|wc_get_product#'
 			path: src/Front/ProductLine.php
 		-

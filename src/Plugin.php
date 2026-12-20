@@ -37,6 +37,10 @@ final class Plugin {
 			return;
 		}
 
+		if ( is_admin() ) {
+			Admin\ProductFields::register();
+		}
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

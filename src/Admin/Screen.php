@@ -12,6 +12,7 @@ use Performant\MadeToOrder\Calendar;
 use Performant\MadeToOrder\Overdue;
 use Performant\MadeToOrder\Plugin;
 use Performant\MadeToOrder\Settings;
+use Performant\MadeToOrder\Status;
 use Performant\MadeToOrder\Wording;
 
 /**
@@ -68,6 +69,7 @@ final class Screen {
 		}
 		$now     = Plugin::now();
 		$overdue = Overdue::find( $now->format( 'Y-m-d' ) );
+		$header  = Status::header( $now );
 		$flash   = Settings::take_flash( 'screen', 0 );
 		$view    = array(
 			'settings' => Settings::get(),

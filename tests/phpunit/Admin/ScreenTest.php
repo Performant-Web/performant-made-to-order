@@ -192,6 +192,19 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 100, substr_count( $this->html(), 'name="perfmto[closed][' ) / 4 );
 	}
 
+	public function test_the_status_header_comes_first(): void {
+		$html = $this->html();
+		$this->assertStringContainsString( 'perfmto-status', $html );
+		$this->assertLessThan( strpos( $html, '<form' ), strpos( $html, 'perfmto-status' ) );
+		$this->assertSame( 1, preg_match( '/<h1>[^<]*<\/h1>\s*<div class="notice [^"]*perfmto-status/', $html ) );
+	}
+
+	public function test_a_save_clears_last_failure_date(): void {
+		Settings::set( 'last_failure_date', '2027-01-13' );
+		$this->submit( array( 'weekdays' => array( 1 => '1' ) ) );
+		$this->assertSame( '', Settings::get()['last_failure_date'] );
+	}
+
 	public function test_query_budget(): void {
 		update_option( 'perfmto_closed', array_fill( 0, 100, array( 'from' => '2027-01-01', 'to' => '', 'yearly' => false ) ) );
 		global $wpdb;
@@ -201,6 +214,8 @@ class ScreenTest extends WP_UnitTestCase {
 		}
 		// Flush the object cache so our options must be read from the database; otherwise the render may run no queries and the test measures nothing.
 		wp_cache_flush();
+		// WordPress loads the active theme before any admin screen runs; its queries are not ours.
+		wp_get_theme()->exists();
 		$wpdb->queries = array();
 		$this->html();
 		// SPEC §10: a query of ours has our namespace in its stack, except inside WooCommerce's own order functions.

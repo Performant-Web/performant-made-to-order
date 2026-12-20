@@ -1,0 +1,502 @@
+# SPEC: Performant Made to Order for WooCommerce
+
+<!-- This file moves to a public repo. Facts about other plugins only: nothing about the companies behind them, and nothing about our plans. -->
+
+| Field | Value |
+| --- | --- |
+| Slug | `performant-made-to-order-for-woocommerce` (free on WordPress.org when the research checked it, figures of 2026-12-06; recheck before submission). The repository is `performant-made-to-order` |
+| Status | draft |
+| Category | store-operations |
+| Last updated | 2026-12-19 |
+| Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
+| Research | factory `research/performant-made-to-order.md` (figures of 2026-12-06), rechecked in §4 and §16 |
+| Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
+| Prefix | `perfmto_` (options, hooks, meta, transients); REST namespace `performant-mto/v1` (reserved; v0.1 has no routes of its own); PHP namespace `Performant\MadeToOrder`; CLI `wp performant-mto` |
+
+## 1. One-liner
+
+Show how long made-to-order products take: working days on the product page, an estimated ready-to-ship date in the cart and on the order.
+
+(138 characters.)
+
+## 2. The problem and who has it
+
+A store that makes things after they are ordered (furniture, signs, printed goods, custom parts), or that lets people order items it must first make or buy in, needs to tell shoppers how long that takes. WooCommerce has no built-in way to do it ([forum, 2021](https://wordpress.org/support/topic/backorders-and-lead-times/)). The free plugins that come closest are built for delivery dates by shipping method, and keep working days, cut-off times or order emails in a paid version; the plugins built for lead times are paid (§4). A date that is wrong, or that a shopper reads as a promise the store then breaks, costs the store a support email or a refund.
+
+| User | Job they hire it for | How they'll judge it |
+| --- | --- | --- |
+| Owner of a made-to-order store | Tell shoppers how long each product takes to make, and keep a record of what each order was told | Set a making time once on a category or a product; the right text appears on the product page and the right date in the cart, with weekends and the store's closed days skipped |
+| The same owner, a week later | See which orders are running late | One list of the orders in Processing that are past their estimated ready-to-ship date |
+| Shopper | Know, before paying, roughly when the item will be ready to ship | A plain sentence on the product page; a date range beside the item in the cart and at checkout |
+| Agency or developer | Add it to a client store without slowing it down | Nothing loads on pages that don't need it; works with the cart and checkout blocks and with HPOS |
+
+## 3. Evidence: the pains we fix
+
+The category's research file lists inventory and pre-order plugins (§4); none of them shows a making time. The pains below come from the plugins that do this job, read on the dates in §16. There are few reviews in this niche, so several rows rest on one or two threads each; that is said where it applies.
+
+| # | Pain | Source links | Our answer |
+| --- | --- | --- | --- |
+| P1 | WooCommerce itself cannot show a lead time for items made or ordered in; a forum volunteer pointed to plugins or a developer | [backorders and lead times (2021)](https://wordpress.org/support/topic/backorders-and-lead-times/) | Making times per category, product and variation, shown on the product page and in the cart (F1, F3, F4) |
+| P2 | The basics are paid. One free plugin keeps working days, cut-off time, the estimate in order emails and per-variation backorder times in its paid version; the three plugins built for lead times are paid | [Estimated delivery date per product for WooCommerce](https://hr.wordpress.org/plugins/estimate-delivery-date-for-woocommerce/); [Product Lead Time](https://woocommerce.com/products/product-lead-time/); [Delivery Lead Time](https://woocommerce.com/products/delivery-lead-time/); [WooCommerce Lead Time](https://barn2.com/wordpress-plugins/woocommerce-lead-time/%20) | All of it is in the free plugin (§7) |
+| P3 | Wrong or stuck dates: one title each, no pattern proven | ["Only display today's date"](https://wordpress.org/support/topic/only-display-todays-date/) (2024); ["Error in delivery date"](https://wordpress.org/support/topic/error-in-delivery-date/) (2025: a variation kept its old date after being set back to its parent's); "Different date between computer and mobile" (2021, title on the [forum list](https://wordpress.org/support/plugin/estimate-delivery-date-for-woocommerce/)) | One calculation, on the server, in the store's time zone, with worked examples as tests (F2); the first matching line of one table decides which making time applies (F1); a preview on our screen shows how a date was reached (F8) |
+| P4 | Not working with WooCommerce's order storage | "Not compatible with the Woocoomerce version 9.8.2 High Performance version" (2025, title on the [forum list](https://wordpress.org/support/plugin/estimate-delivery-date-for-woocommerce/)) | Compatible with HPOS and the cart and checkout blocks, declared and tested both ways (§11) |
+| P5 | Owners want the estimate on the order and in the order email | "How to show estimated delivery in order email" (2026, title on the [forum list](https://wordpress.org/support/plugin/estimate-delivery-date-for-woocommerce/)) | The estimate is stored on each order line, written in a private order note, and, when the owner switches it on, shown in WooCommerce's own order emails (F5, F6) |
+| P6 | An estimate goes out of date and nobody notices until the customer asks | ["Update customer with changes in estimated delivery details"](https://wordpress.org/support/topic/update-customer-with-changes-in-estimated-delivery-details/) (2015, no reply) | Overdue orders listed on our screen and marked in the orders list (F6, F7). Telling the customer stays with the owner: the plugin sends nothing |
+| P7 | An estimate read as a promise | factory research ("Never present an estimate as a promise") | Product pages say "usually" and show working days, never a date; dates are labelled estimates (Must never 1, 4) |
+
+## 4. Competitors and our angle
+
+Figures from the pages as read on the dates in §16.
+
+| Plugin | Active installs | Last updated | Rating | Does well | Falls short |
+| --- | --- | --- | --- | --- | --- |
+| [WPC Estimated Delivery Date for WooCommerce](https://id.wordpress.org/plugins/wpc-estimated-delivery-date/) | 6,000+ | version 4.0.7, "4 days ago" (read 2026-12-19) | 4.0/5 (9: 6 five-star, 0, 1, 1, 1 one-star) | The closest free plugin: minimum and maximum days, date ranges, rules by product, category, tag, attribute, shipping class, shipping method and zone; weekends, holidays and breaks; cut-off time; per-item cart dates; variation settings; a delivery simulator | Built around delivery by shipping method rather than making time; several skipped dates at once and an "extra timeline" are premium; checkout, block checkout and order emails are not mentioned on the page |
+| [Estimated delivery date per product for WooCommerce](https://hr.wordpress.org/plugins/estimate-delivery-date-for-woocommerce/) | 300+ | version 4.11.63 (page copy of 2026-10-29) | 4.3/5 (83 counted: 60, 6, 5, 2, 10) | Shipping days per method and zone plus preparation days per product; ranges; product, shop, cart and checkout; block cart and checkout (changelog) | Working days, a cut-off time, unlimited holidays (free: 5), backorder times and emails are listed as Pro ($34) |
+| [Estimated Delivery for WooCommerce](https://wordpress.org/plugins/estimated-delivery-for-woocommerce/) | 1,000+ | version 2.0.1, "1 month ago" (page copy of 2026-12-05) | 5/5 (13, all five-star) | Days per product and variation, non-delivery weekdays, holidays, date format, cart, thank-you page; no paid tier | No cut-off, no categories, block checkout and emails not mentioned |
+| [QuickShipD](https://wordpress.org/plugins/quickshipd/) | 60+ | version 1.0.11, "5 days ago" (page copy of 2026-12-18) | 5/5 (7, all five-star) | Business days, holidays with ranges and yearly repeats, cut-off, cart, checkout and their blocks, order emails, My Account; no paid tier | Per product, not per category; per-variation settings not described; ships "AI/MCP abilities" |
+| [Product Lead Time](https://woocommerce.com/products/product-lead-time/) (WooCommerce.com) | not shown | version 1.0.5 (read 2026-12-19) | 3.8/5 (4) | Lead times for made-to-order products by stock status (in stock, out of stock, backorder), per product, category or variation or store-wide; shop, product, cart, checkout | $49 a year; working days and holidays not mentioned |
+| [Delivery Lead Time](https://woocommerce.com/products/delivery-lead-time/) (WooCommerce.com) | not shown | version 1.0.7 (read 2026-12-19) | not shown | By stock status, with variation, product, category and store rules; working days with a cut-off in the site's time zone; classic and block checkout; order emails ([docs](https://woocommerce.com/document/delivery-lead-time/)) | $49 a year; its docs say public holidays count as weekdays by default |
+| [WooCommerce Lead Time](https://barn2.com/wordpress-plugins/woocommerce-lead-time/%20) (Barn2) | not shown | not shown | not shown | Store, category, product and variation; by stock status; text or a countdown to a fixed date; product, shop, cart, checkout, order details and emails | From $59 a year; no working-day or holiday calculation on its page |
+| [Stock Manager for WooCommerce](https://wordpress.org/plugins/woocommerce-stock-manager/) | 20,000+ | version 3.13.1, "4 weeks ago" (read 2026-12-19) | 4.2/5 (131: 94, 8, 4, 6, 19) | Bulk stock, price and backorder editing (in the research file's list) | Shows no lead time or date |
+| [ATUM Inventory Management](https://wordpress.org/plugins/atum-stock-manager-for-woocommerce/) | 10,000+ | version 2.0.7, "2 months ago" (read 2026-12-19) | 4.7/5 (128: 110, 6, 5, 1, 6) | Stock, suppliers, purchase orders (in the research file's list) | Shows no lead time or date |
+| [Pre-Orders for WooCommerce](https://wordpress.org/plugins/pre-orders-for-woocommerce/) | 7,000+ | version 2.3.3, "3 weeks ago" (page copy of 2026-12-11) | 4.5/5 (66: 53, 3, 1, 5, 4) | An availability date for products not yet released (in the research file's list) | A release date, not a making time; changes order status to "pre-ordered" and later "completed" by itself |
+
+**Our angle in one sentence:** the making-time plugin for stores that make to order: working days, closed dates, cut-off time and the store's time zone handled the same way everywhere, the estimate kept on every order, late orders shown to the owner, and all of it free.
+
+**Parity with the closest competitor's free version** (WPC Estimated Delivery Date for WooCommerce, page read 2026-12-19; the description only, the plugin was not installed).
+
+| Their free version | Ours | Where |
+| --- | --- | --- |
+| Minimum and maximum days; earliest and latest dates; date ranges | v0.1, as working days from and to | F1, F2 |
+| Date format choice, custom formats | v0.1: the site's own date format (Settings → General), changeable by a filter | F4, §9 |
+| Rules for all products, or by product, category, tag, attribute, brand, collection, visibility, shipping class | v0.1: store default, category, product, variation; the other groupings later | F1 |
+| Product rules that turn off or override the general rules | v0.1 ("Not made to order", "Set a making time") | F1 |
+| Rules by shipping method and zone | not doing: this plugin says when an item is ready to ship, not when a carrier delivers it | §7 |
+| Weekends, holidays and breaks left out | v0.1: working weekdays, closed dates and closed ranges, each optionally every year | F2 |
+| Cut-off time with an extra day after it | v0.1 | F2 |
+| Per-item dates in the cart | v0.1, classic and block cart and checkout | F4 |
+| A general (whole order) date in the cart | later; v0.1 records the whole order's date on the order and shows it to the owner | F5, F6 |
+| Positions on the product page and on archive pages; a shortcode | v0.1: product page (automatic on classic themes, a block for block themes) and a shortcode; archive pages later | F3 |
+| A side-cart plugin's popup | not doing: another plugin's own screen | — |
+| Delivery simulator | v0.1: "Check a date" on our screen | F8 |
+| Variation settings | v0.1 | F1 |
+| *Premium:* several skipped dates picked at once | free: closed dates and ranges | F2 |
+| *Premium:* extra timeline for an extra day | not doing: the cut-off covers the common case | — |
+
+## 5. Search keywords
+
+| Field | Value |
+| --- | --- |
+| Head keyword phrase (in the name) | Made to Order |
+| Tags (up to 5) | lead time, made to order, processing time, backorder, woocommerce |
+| Other phrases for the readme | product lead time; production time; estimated ship date; ready to ship date; working days; handmade; custom made products |
+
+How these were chosen: "Lead Time" is in the name of three paid plugins in §4 and "estimated delivery" in the free ones; "made to order" is how stores and the lead-time plugins describe these products ([Product Lead Time](https://woocommerce.com/products/product-lead-time/)) and was free as a slug (factory research). "Processing time" is the word Etsy sellers know ([Etsy help](https://help.etsy.com/hc/en-us/articles/115015588087-How-to-Set-Processing-Times-and-Ship-By-Dates)). `woocommerce` names the product we work with (NAMING rule 4). Search volumes were not measured.
+
+## 6. Must never
+
+On top of STANDARDS §1. Checked against §4: rule 4 means product pages say "5–7 working days" where most plugins in §4 show a date; the cart, checkout and order show dates, as they do. Rule 5 means the line in WooCommerce's order emails is off until the owner switches it on; QuickShipD, Delivery Lead Time and WooCommerce Lead Time offer it, so ours offers it too.
+
+1. **Present an estimate as a promise.** Every shopper-facing sentence or label the plugin ships as a default (the product page text, the cart label, the customer's order line) says "usually" or "estimated"; texts the owner writes are checked only for `{days}` and length, and our fixed suffix " It depends on the option you choose." is added only after the product page text; no string the plugin ships, shopper-facing or not, says "guaranteed", "will ship", "delivered by" or counts down to a deadline (a test reads the translation template). A date shown to a shopper always follows the cart label (default "Estimated ready to ship"), which cannot be empty (F8).
+2. **Change an order's status, stock or price, or a product's stock or backorder setting.** The plugin reads them only. Recording an estimate writes our own meta and one private note, nothing else (F5).
+3. **Use the visitor's clock or the server's UTC date.** Every date is worked out on the server, in the site's time zone, from one moment per request (F2).
+4. **Put a date on a page a page cache may keep.** Product pages, shop pages and anything outside the cart, checkout, orders and our screens show working days, never a date. WooCommerce's caching guide lists cart, checkout and My Account as the pages to keep out of a cache (§16); product pages are not on that list.
+5. **Email anyone, or add to an email unasked.** The plugin never calls `wp_mail()`. Its line appears in WooCommerce's own order emails only while the owner has switched it on (F6).
+6. **Contact another host.** No HTTP request from the server, nothing loaded from another host in the browser.
+7. **Keep anything about a shopper.** No cookie, session value or record of a visitor. An estimate is stored only on an order the shopper placed.
+8. **Do unbounded work** (STANDARDS N8). Closed dates, category rules and the working-day count are capped (§9); the overdue list reads at most 20 orders.
+
+## 7. Scope
+
+| Capability | In v0.1 |
+| --- | --- |
+| Making times as working days (one number or a range) on the store, categories, products and variations, always or only when on backorder | yes |
+| Working weekdays, closed dates and ranges (optionally every year), a cut-off time, the site's time zone | yes |
+| The product page: a sentence with the working days; automatic on classic themes, a block and a shortcode | yes |
+| Cart and checkout, classic and blocks: an estimated ready-to-ship date beside each item | yes |
+| The order: the estimate on each line, the whole order's date, a private order note; shown in the order screen and the orders list | yes |
+| The estimate on the customer's order page and in WooCommerce's order emails | yes, when the owner switches it on |
+| Overdue orders on our screen and in the orders list | yes |
+| "Check a date" preview, status header, WP-CLI, Copy diagnostics, Site Health info | yes |
+
+The plugin does the whole job for one store, and all of it is free: no account, no card, no key of ours.
+
+**Not doing (v1), and why:**
+- **Delivery dates by shipping method or zone.** Transit times belong to the carrier and the shipping plugins; this plugin says when the item is ready to ship, which the store controls.
+- **Dates on product pages, and countdowns.** A cached page would show yesterday's date, and a countdown pushes the shopper (Must never 1, 4).
+- **Emails of our own** (a "your order is being made" or "your order is late" message). The owner tells the customer; WooCommerce's own customer note does that today.
+- **Changing an order's estimate after checkout, or working it out again when payment arrives.** v0.1 records what the shopper saw; changing it is a separate design with its own record.
+- **Capacity (units per day), a production queue, and extra days per unit ordered.** Each needs its own design; v0.1 keeps one making time per item.
+- **Estimates on shop and category pages, a whole-order line in the cart, quick and bulk edit, rules by tag, attribute or shipping class.** Each is a "later" row in §4 or a small addition from support requests.
+- **Orders created in the admin, by the REST API or by renewals.** Only checkout records an estimate.
+- **WooCommerce's new block-based product editor.** The fields are in the classic product data panel; the new editor is added when stores use it.
+
+## 8. User flows and acceptance criteria
+
+Each flow says where its code lives (namespace `Performant\MadeToOrder`, under `src/`; the block under `blocks/`), its empty and error states, and what it leaves out. Capability for our screen and its actions: `manage_woocommerce` (filter `perfmto_capability`). Product, variation and category fields are saved by WooCommerce's and WordPress's own forms, with their own checks. v0.1 is done when every box is ticked.
+
+**Build order.** Milestone 1: `Lifecycle` (requirement check, HPOS and block declarations), `Settings`, `ClosedDates`, `Calendar`, `Wording`, `Rules` with the store default, `Admin\ProductFields`, the screen with its settings form and "Check a date", the lab clock and the worked examples W1 to W15 (F1 without categories, F2, F8's screen). Milestone 2: `CategoryRules`, `Front\ProductLine`, `Front\Embed` (F1's categories, F3); §15 questions 5 and 8 are settled here. Milestone 3: `Cart\ItemData` in the classic and block cart and checkout (F4); §15 question 1. Milestone 4: `Order\Recorder` and `Order\Display` (F5, F6); §15 questions 2, 3, 4 and 6. Milestone 5: `Overdue`, the full status header, WP-CLI, diagnostics, the multisite and uninstall suites (F7, F8, §14). Question 7 is settled when the first issue is built.
+
+**Words used below.**
+- A *making time* is a whole number of working days, or a range of them: *from* and *to*, each 1 to 250, *to* at least *from* (one number is stored as from = to).
+- A *rule* is a making time plus *when it applies*: `always`, or `backorder` (only when the item is on backorder).
+- *Store time* is the date and time in the site's time zone (`wp_timezone()`).
+- A *working day* is a date whose weekday is ticked under Working days and that is not a closed date.
+- An *estimate* is two dates worked out from a rule and a moment: the *earliest* and the *latest* ready-to-ship date (the same date when from = to).
+- *Ready to ship* means made and ready to hand to the carrier. The plugin says nothing about delivery.
+- An order is *overdue* when its status is Processing and its recorded ready-to-ship date is before today's store date.
+
+**F1 Making times.** Code: `Admin\ProductFields`, `CategoryRules`, `Settings`, `Rules`.
+
+*Where the owner sets them.*
+
+| Level | Where | Stored | Choices |
+| --- | --- | --- | --- |
+| Product | Product data → Inventory (hook `woocommerce_product_options_inventory_product_data`; saved on `woocommerce_process_product_meta` through the product object) | product meta `_perfmto_mode`, `_perfmto_from`, `_perfmto_to`, `_perfmto_when` | Made to order: "Use the category or store setting" (`inherit`, default), "Set a making time" (`own`), "Not made to order" (`off`); with `own`: from, to, "Applies: always / only when on backorder" |
+| Variation | each variation's inventory options (`woocommerce_variation_options_inventory`; saved on `woocommerce_save_product_variation` through the variation object) | the same four keys on the variation | "Same as the product" (`inherit`, default), `own`, `off` |
+| Category | Products → Categories, add and edit forms (`product_cat_add_form_fields`, `product_cat_edit_form_fields`; saved on `created_product_cat`, `edited_product_cat`) | option `perfmto_category_rules` (F1 below, §9) | from and to (both blank: no rule), applies |
+| Store | our screen (F8) | option `perfmto_settings` keys `default_from`, `default_to`, `default_when` | from and to (both blank: no store default, the default), applies |
+
+Every field is a number input (`min` 1, `max` 250, `step` 1); the plugin adds no script to these screens. On save: *to* blank and *from* set means to = from. A rule that breaks a check is not saved, the earlier values stay, the rest of the product, variation or category saves normally, and the error is shown under the field the next time that form opens (a transient `perfmto_err_<user id>_<kind>_<id>`, where `<kind>` is `post` for a product or variation, `term` for a category and `screen` for our own screen with `<id>` 0; 60 seconds, deleted when shown):
+
+| Check | Error text |
+| --- | --- |
+| `own` (or a category or store rule) with *from* blank | "Enter a making time in working days." |
+| a value that is not a whole number from 1 to 250 | "Enter whole working days from 1 to 250." |
+| *to* smaller than *from* | "The second number must be the same as the first or larger." |
+| a 501st category rule | "Up to 500 categories can have a making time." |
+
+WordPress's "Add New Category" form saves without reloading, so an error from it is shown on that category's edit form (`term_<new id>`), and the category is created without a rule. Deleting a category (`delete_product_cat`) removes its rule. `perfmto_settings` key `has_category_rules` is true while at least one category rule exists.
+
+*Which rule applies.* For a product, or a variation and its parent product, the first matching line decides:
+
+| # | When | Rule used | Source recorded |
+| --- | --- | --- | --- |
+| 1 | a variation whose mode is `off` | none | — |
+| 2 | a variation whose mode is `own` | the variation's | `variation` |
+| 3 | the product's mode is `off` | none | — |
+| 4 | the product's mode is `own` | the product's | `product` |
+| 5 | the product (the parent, for a variation) is directly in categories that have rules | of those, the one with the largest *to*; then the largest *from*; then the lowest category id | `category:<id>` |
+| 6 | a store default is set | the store default | `store` |
+| 7 | otherwise | none | — |
+
+Only categories the product is directly assigned to count, not their parents. Then the *applies* check: a rule whose *applies* is `backorder` gives no estimate unless `$product->is_on_backorder( $quantity )` is true (WooCommerce's own test: the stock status is "on backorder", or stock is managed, backorders are allowed and the stock minus the quantity is below zero; §16). The quantity is 0 on a product page and the line's quantity in the cart and on the order. A product that is not purchasable, or whose stock status is "out of stock", gets no estimate.
+
+- [ ] Given the lab fixture, then `Rules` returns for: Oak table, 5–7 `product`; Walnut shelf, 10–15 `category:<Furniture>`; the Sofa (in Furniture and Sale), 10–15 `category:<Furniture>`; Linen cushion "Small", 3 `product`; "Large", 8 `variation`; "Sample", none; Gift card, none.
+- [ ] Given the Mug (rule 10, applies on backorder; stock 2, backorders allowed), then a quantity of 2 gives none and a quantity of 3 gives 10 `product`.
+- [ ] Given a store default of 4 and the Gift card, then it gets 4 `store`; given the Gift card set to "Not made to order", then none.
+- [ ] Given a product saved with "Set a making time", from 7 and to 5, then the product's other changes are saved, its rule keeps its earlier values, and the Inventory panel shows "The second number must be the same as the first or larger." once.
+- [ ] Given the Linen cushion's "Large" variation set back to "Same as the product", then it gets 3 `product` (the old 8 is not used; P3).
+- [ ] Given the Furniture category is deleted, then its rule is gone from `perfmto_category_rules` and the Walnut shelf gets none.
+
+**F2 Working out an estimate.** Code: `Calendar` (pure functions: no WordPress call inside, so it is tested on its own), `ClosedDates`, `Settings`.
+
+*Settings it reads* (our screen, F8): Working days, the weekdays ticked (default Monday to Friday; at least one); Cut-off time (default none; otherwise a time from 00:00 to 23:45 in 15-minute steps); Closed dates (up to 100 entries, each a *from* date, an optional *to* date, and "Every year"). A range is 366 days at most, counting both ends: 2027-01-01 to 2027-12-31 and 2028-01-01 to 2028-12-31 (a leap year) are accepted (366 days each), and so is 2027-01-01 to 2028-01-01 (366 days); 2027-01-01 to 2028-01-02 (367 days) is refused. An "Every year" entry is read by its month-day endpoints: it closes every date from its *from* month and day to its *to* month and day, in every year; when the *to* month-day comes before the *from* month-day, the span crosses the new year (24 December to 1 January closes 24 to 31 December of each year and 1 January of the next). An "Every year" single date of 29 February closes only in leap years; as an endpoint of a span, 29 February is read as 28 February in other years.
+
+*Steps*, for a rule (*from*, *to*) and one moment (the request's time, from the filter `perfmto_now`, which returns a `DateTimeImmutable` and defaults to now):
+1. Convert the moment to store time.
+2. *Day zero* is the store date. When a cut-off is set and the store time is at or after it, day zero is the next calendar date.
+3. Count forward from the day after day zero. Each working day adds one; other days add nothing. Day zero itself never counts. The date the count reaches *from* is the earliest date; the date it reaches *to* is the latest.
+4. If the count has not reached *to* within 1,830 calendar days after day zero, there is no estimate: nothing is shown to the shopper or recorded on the order, and `Calendar` reports `no_working_day`, which `Status` records in the event log (CORE C6) at most once per store date (`perfmto_settings`' `last_failure_date`). Only the cart, the checkout, the Store API and F5 record it; "Check a date" and WP-CLI show the error and record nothing.
+
+This is the count Etsy documents for its "ship by" date: processing starts the day after purchase and only the days on the shop's schedule count (§16); the cut-off is the one addition.
+
+*Worked examples.* The lab's settings: time zone America/Toronto; Monday to Friday; no cut-off; closed 24 December 2026 to 1 January 2027 (not every year) and 1 July 2026 (every year). Each line is a test.
+
+| # | Moment | Rule | Change to the settings | Earliest | Latest | What it shows |
+| --- | --- | --- | --- | --- | --- | --- |
+| W1 | Wed 2027-01-13 10:00 Toronto | 5 | — | Wed 2027-01-20 | Wed 2027-01-20 | Thursday counts as 1 |
+| W2 | Wed 2027-01-13 15:30 Toronto | 5 | cut-off 14:00 | Thu 2027-01-21 | Thu 2027-01-21 | after the cut-off, day zero is Thursday |
+| W3 | Sat 2027-01-16 09:00 Toronto | 5 | — | Fri 2027-01-22 | Fri 2027-01-22 | the weekend doesn't count |
+| W4 | Mon 2026-12-21 10:00 Toronto | 5 | — | Wed 2027-01-06 | Wed 2027-01-06 | the closed range doesn't count |
+| W5 | 2027-01-13 03:30 UTC (Tue 2027-01-12 22:30 Toronto) | 5 | — | Tue 2027-01-19 | Tue 2027-01-19 | the store's date, not UTC's (UTC would give the 20th) |
+| W6 | the same moment as W5 | 5 | cut-off 14:00 | Wed 2027-01-20 | Wed 2027-01-20 | 22:30 is after the cut-off |
+| W7 | 2027-03-15 18:30 UTC (Mon 14:30 Toronto, daylight time) | 3 | cut-off 14:00 | Fri 2027-03-19 | Fri 2027-03-19 | the offset is −4 after 14 March; with −5 it would be 13:30 and give Thu 2027-03-18 |
+| W8 | Wed 2027-01-13 10:00 Toronto | 5–7 | — | Wed 2027-01-20 | Fri 2027-01-22 | a range |
+| W9 | Tue 2027-06-29 10:00 Toronto | 2 | — | Fri 2027-07-02 | Fri 2027-07-02 | the every-year 1 July is closed in 2027 |
+| W10 | Thu 2027-01-14 15:00 Toronto | 1 | cut-off 14:00 | Mon 2027-01-18 | Mon 2027-01-18 | after the cut-off; without it, Fri 2027-01-15 |
+| W11 | Wed 2027-01-13 10:00 Toronto | 5 | Monday to Saturday | Tue 2027-01-19 | Tue 2027-01-19 | Saturday counts |
+| W12 | Tue 2027-01-12 23:50 Toronto (04:50 UTC on the 13th) | 5 | cut-off 23:45 | Wed 2027-01-20 | Wed 2027-01-20 | a late cut-off is passed |
+| W13 | Tue 2027-01-12 23:40 Toronto | 5 | cut-off 23:45 | Tue 2027-01-19 | Tue 2027-01-19 | just before a late cut-off |
+| W14 | Wed 2027-01-13 00:10 Toronto | 5 | cut-off 00:00 | Thu 2027-01-21 | Thu 2027-01-21 | a cut-off of 00:00 starts every order the next day; without it, Wed 2027-01-20 |
+| W15 | Mon 2027-12-20 10:00 Toronto | 5 | the lab's 24 December to 1 January range set to "Every year" | Tue 2028-01-04 | Tue 2028-01-04 | an every-year range across the new year |
+
+- [ ] Given each line W1 to W15, then `Calendar` returns exactly those dates.
+- [ ] Given W1's moment and six closed entries of 366 days each, one after another from 2027-01-14, then a rule of 1 gives no estimate and `no_working_day` is reported; given W1's moment, a rule of 250, Monday to Friday and the lab's closed dates, then an estimate is returned.
+- [ ] Given a closed entry of 29 February "Every year", then 2027-03-01 counts and 2028-02-29 does not.
+- [ ] Given a closed range of 2027-01-01 to 2027-12-31, then it is saved; given 2027-01-01 to 2028-01-01 (366 days), then it is saved; given 2027-01-01 to 2028-01-02 (367 days), then that row is not saved and shows "A closed range can be 366 days at most, counting both ends."
+- [ ] Given the settings form with no weekday ticked, then nothing is saved and the screen says "Tick at least one working day."
+
+**F3 The product page.** Code: `Front\ProductLine`, `Front\Embed`, `Wording`.
+
+*Where it appears.* On a classic theme, on WooCommerce's `woocommerce_single_product_summary` action at priority 21 (after the short description, before the add-to-cart form, as WooCommerce's own custom-field guide does; §16), while "Show on product pages automatically" is on (default on). On a block theme, wherever the owner puts the block `performant/made-to-order` (server-rendered, no attributes, no front-end script; a small editor-only script registers it with `ServerSideRender` so it appears in the inserter; it uses the product of the template or page it is in). Anywhere, the shortcode `[performant_made_to_order]`, or `[performant_made_to_order id="<product id>"]`. Outside a product, or for a product id that doesn't exist, both print nothing.
+
+*What it says.* One paragraph, `<p class="perfmto-making-time">`, with the setting "Product page text" (default "Usually ready to ship in {days}."), where `{days}` is "1 working day", "5 working days" or "5–7 working days" (translatable, with plural forms). No date, no style sheet and no script of ours.
+- A simple product: its rule with a quantity of 0. No rule, or the *applies* check fails: nothing is printed.
+- A variable product: only variations that are purchasable and not "out of stock" count. Each is resolved with lines 1 to 7 of F1, and a rule that applies only on backorder counts as no rule (each option's stock differs). No counted variation has a rule: nothing. Every counted variation has a rule and all are the same: that making time. Otherwise the smallest *from* and the largest *to* among those with a rule, and the sentence is followed by " It depends on the option you choose." The cart (F4) is exact for each variation.
+- **Once per product per request.** Whichever of automatic placement, the block and the shortcode runs first for a product prints the sentence; later ones for the same product in the same request print nothing.
+- Grouped and external products: nothing.
+
+- [ ] Given the Oak table's page, then the page has exactly one `p.perfmto-making-time` reading "Usually ready to ship in 5–7 working days." and no date in it.
+- [ ] Given the Walnut shelf's page, then it reads "Usually ready to ship in 10–15 working days."
+- [ ] Given the Linen cushion's page, then it reads "Usually ready to ship in 3–8 working days. It depends on the option you choose." (Sample counts and has no rule.)
+- [ ] Given the Linen cushion with "Large" set to "Same as the product" and "Sample" out of stock, then it reads "Usually ready to ship in 3 working days." with no suffix.
+- [ ] Given a classic theme with automatic placement on and the shortcode in the Oak table's description, then the sentence appears exactly once.
+- [ ] Given the Mug with 2 in stock, then nothing is printed; with its stock set to 0, then "Usually ready to ship in 10 working days."
+- [ ] Given the Gift card's page and no category rules, then the page has no markup of ours and +0 queries against the plugin inactive.
+- [ ] Given "Product page text" saved as "Made to order: ships in {days}", then the Oak table's page says "Made to order: ships in 5–7 working days"; given a text without `{days}`, or longer than 150 characters, then it is not saved and the screen says "The text must contain {days} and be 150 characters or fewer."
+- [ ] Given a block theme with the block in the Single Product template, then the Oak table's page shows the sentence once; given a classic theme with automatic placement off and the shortcode in the product's description, then once.
+
+**F4 Cart and checkout.** Code: `Cart\ItemData`, `Calendar`, `Rules`, `Wording`.
+
+The plugin adds one entry to each cart item that has an estimate, through WooCommerce's `woocommerce_get_item_data` filter, which the classic cart and checkout show under the item and which the Store API returns as the item's `item_data` for the cart and checkout blocks (§16). The entry's label is the setting "Cart label" (default "Estimated ready to ship", 60 characters at most) and its value is the earliest date, or "earliest – latest", in the site's date format (`wp_date()` with the `date_format` option, in store time; filter `perfmto_date_format`); `raw_key` is `perfmto_estimate`. All items in one request use one moment.
+
+The entry is added only on the cart page, the checkout page (including WooCommerce's checkout refresh requests) and in Store API requests. Elsewhere (a classic mini-cart in a header, for example) nothing is added, so ordinary pages do no work for us.
+
+- [ ] Given the lab clock at W1's moment, the date format "F j, Y" and the Oak table in the classic cart, then its item shows "Estimated ready to ship: January 20, 2027 – January 22, 2027".
+- [ ] Given the same cart in the Cart block and the Checkout block, then the Store API's `item_data` for the item holds that label and value, and both blocks show it.
+- [ ] Given the Oak table and the Walnut shelf in one cart, then each shows its own (the Walnut shelf: "January 27, 2027 – February 3, 2027").
+- [ ] Given the Mug with 2 in stock and backorders allowed, then a quantity of 2 shows nothing and a quantity of 3 shows "January 27, 2027".
+- [ ] Given the Gift card alone, then no entry of ours.
+- [ ] Given a block theme with the Mini-Cart block in the header and the Oak table in the cart, when the drawer is opened on the home page, then it shows the entry (it reads the Store API, whose answers no page cache keeps), and the home page's own HTML has no markup or query of ours.
+- [ ] Given a classic theme with WooCommerce's mini-cart widget in the header and the Oak table in the cart, when the home page is loaded, then the widget shows no estimate and the page has +0 queries of ours.
+
+**F5 Recording the estimate on the order.** Code: `Order\Recorder`.
+
+Started by WooCommerce's `woocommerce_checkout_order_processed` (classic checkout) and `woocommerce_store_api_checkout_order_processed` (the checkout block), both of which fire after the order exists and before payment (§16). Steps, with one moment:
+1. For each line item, take its product (the variation, if any) and quantity, and work out its rule and estimate (F1, F2).
+2. For each line with an estimate, set through the item object: `_perfmto_from_date` and `_perfmto_to_date` (store dates, `Y-m-d`), `_perfmto_days` (`5-7`, or `5`), `_perfmto_source` (as F1's table). A line without one gets none of these, and loses them if an earlier run set them.
+3. On the order, through the order object: `_perfmto_ready_by`, the latest `_perfmto_to_date` of its lines, and `_perfmto_computed_at` (the moment, ISO 8601 with the store's offset). With no line estimated, both are deleted if present.
+4. Call `$order->save()` once.
+5. When at least one line has an estimate now and the order had none before, or any line's four values or the set of lines with an estimate changed, add one private order note (not a note to the customer, so WooCommerce sends no email): "Made to order estimates shown at checkout, <store date and time> <time zone>: <item> × <qty>: <dates> (<days> working days, <source>); … Whole order: ready to ship <date> (estimate)."
+
+When an order that had an estimate has none after a run (its made-to-order items were removed), the note is "Made to order: no estimate applies to this order any more." and `perfmto_order_estimated` is not fired. An order with no estimate before or after gets no note. A run happens only for a cart checkout (the classic checkout, or the checkout block submitting a cart) of a new, draft, pending or failed order: a checkout submitted again (a failed payment retried) runs the steps again with a new moment, so the latest note always matches the line meta. Paying for an existing order without a cart (WooCommerce's pay-for-order page or route) never runs F5: when the order already has `_perfmto_computed_at` and the request carries no cart, nothing changes. Orders created any other way get nothing.
+
+- [ ] Given the lab clock at W1's moment and a classic checkout with the Oak table × 1, then the line has `_perfmto_from_date` 2027-01-20, `_perfmto_to_date` 2027-01-22, `_perfmto_days` `5-7`, `_perfmto_source` `product`; the order has `_perfmto_ready_by` 2027-01-22; exactly one private note; and no customer note.
+- [ ] Given the same through the checkout block, then the same values.
+- [ ] Given the Oak table and the Walnut shelf, then the order's `_perfmto_ready_by` is 2027-02-03 and the note lists both lines.
+- [ ] Given the same cart placed with the plugin active and inactive, then the two orders have the same status, totals and line totals, and the products the same stock (Must never 2).
+- [ ] Given the Gift card alone, then the order has no meta of ours and no note.
+- [ ] Given a checkout block submission retried 10 minutes later with the same cart, then one note in total; retried with the Mug's quantity raised from 2 to 3 (now on backorder), then a second note listing the Mug.
+- [ ] Given HPOS on, and HPOS off, then every criterion above holds.
+
+**F6 Showing the estimate after the order.** Code: `Order\Display`.
+- **Order screen** (admin): under each line with an estimate, "Estimated ready to ship (at checkout): <dates>", through WooCommerce's `woocommerce_after_order_itemmeta` action. Our line meta keys are added to `woocommerce_hidden_order_itemmeta`, so WooCommerce does not also list them raw.
+- **Orders list:** a column "Ready to ship (est.)" after Status, on both order storages (§15 question 4): the order's `_perfmto_ready_by` in the site's date format, or "—"; for an overdue order, "Overdue: <date>" in `<strong>`.
+- **The customer's order and WooCommerce's emails,** only while "Show the estimate on the customer's order and in WooCommerce's order emails" is on (default off): under each line with an estimate, "<cart label>: <dates>", through WooCommerce's `woocommerce_order_item_meta_end` action, which its email item template fires in HTML and plain text (§16) and its order details template fires on the order-received page and in My Account. Switched off, the line no longer appears on any page or email produced after that.
+
+- [ ] Given the F5 order, then the order screen shows "Estimated ready to ship (at checkout): January 20, 2027 – January 22, 2027" under the line, and our four keys are not listed among the line's meta.
+- [ ] Given the setting off (the default), when WooCommerce's "Processing order" email to the customer is rendered for that order, then it contains no text of ours; given it on, then the HTML email shows the line under the item, and the plain-text email shows it on its own line.
+- [ ] Given the setting on, then the order-received page and My Account → Orders → View show the line.
+- [ ] Given the lab clock at 2027-01-25 10:00 Toronto and the F5 order in Processing, then its column reads "Overdue: January 22, 2027"; marked Completed, then "January 22, 2027".
+
+**F7 Overdue orders and the status header.** Code: `Overdue`, `Status`, `Admin\Screen`.
+
+`Overdue` asks WooCommerce for orders with status Processing whose `_perfmto_ready_by` is before today's store date (`wc_get_orders()` with a `meta_query`, a string comparison of `Y-m-d` values), ordered by `_perfmto_ready_by` ascending and then by order date ascending, 20 at most, with the total. If ordering by meta value proves unavailable on one order store (§15 question 4), the query fetches up to 200 overdue orders by order date and sorts them in PHP; the total still comes from the query. When none are overdue the list is left out and the header's green or grey line stands. Otherwise our screen lists them under the status header: order number (a link to the order), date placed, ready-to-ship date, customer's name as WooCommerce shows it, and "N more" when the total is over 20.
+
+*Status header* (CORE C3), the first matching line:
+
+| Colour | Condition | Text | Cleared when |
+| --- | --- | --- | --- |
+| red | a `no_working_day` event is in the log, recorded less than 24 hours ago (rolling) and after `perfmto_settings`' `saved_at` | "An estimate could not be worked out: no working day within five years. Check Working days and Closed dates." | the settings are saved (which sets `saved_at` and clears `last_failure_date`, so the next failure that day is recorded again), or 24 hours pass without a new event |
+| amber | overdue orders exist | "<n> orders in Processing are past their estimated ready-to-ship date." with the list below | none remain |
+| amber | the theme is a block theme, and the Single Product template contains neither our block nor WooCommerce's classic single-product block | "Your theme uses blocks, so product pages show no making time until you add the Made to Order block to the Single Product template." with a link to the Site Editor | either block is in the template, or the theme changes |
+| amber | the site's time zone is a UTC offset, not a city (`wp_timezone_string()` returns an offset such as `-05:00`; §16) | "Your site's time zone is a fixed offset (UTC<offset>), so estimates won't follow daylight saving time. Choose a city in Settings → General." | a city is chosen |
+| amber | at least one rule exists and no closed date falls in the next 365 days | "No closed dates in the next 12 months: estimates count every working day, holidays included." | a closed date in that span is saved |
+| green | at least one rule exists | "Making times are set on <n> products, <m> variations and <k> categories." and, when set, "Store default: <days>." | — |
+| grey | no rule anywhere | "No making times yet. Set one on a product (Product data → Inventory), on a product category, or as the store default below." | a rule is saved |
+
+- [ ] Given each line of the table, then the header shows that colour and text, and the higher line wins when two apply.
+- [ ] Given 25 overdue orders, then the 20 with the earliest ready-to-ship dates are listed, earliest first, with "5 more".
+
+**F8 The screen, "Check a date", WP-CLI and diagnostics.** Code: `Admin\Screen` (CORE C3), `Status`, `Cli`.
+
+WooCommerce → Made to Order: one screen, rendered by the server, working without JavaScript. From the top: the status header and the overdue list (F7); the settings form; "Check a date"; the foot.
+
+*Settings form*, saved by a POST to `admin-post.php?action=perfmto_save` with a nonce. Fields: Working days (seven boxes); Cut-off time ("None" or a time); Closed dates (rows of from, to, "Every year", with a Remove box on each row and three empty rows to add; more rows appear after saving, up to 100); Store default (from, to, applies); Product page text; Cart label (1 to 60 characters); "Show on product pages automatically" (on); "Show the estimate on the customer's order and in WooCommerce's order emails" (off); "Keep data when the plugin is deleted" (off). A field that fails a check keeps its earlier value and shows its error beside it; the others are saved. Closed dates are checked row by row: valid rows are saved, and a row that fails is not saved but is shown again with what was typed and its error (through the `screen` transient of F1). A Cart label that is empty or longer than 60 characters is refused with "The label must be 1 to 60 characters." Closed-date errors: "Enter a date as YYYY-MM-DD.", "The end date must be on or after the start date.", "A closed range can be 366 days at most, counting both ends.", "Up to 100 closed dates."
+
+*Check a date*: a GET form on the same screen (date, time, from, to; default today's store date and time and the store default or 5). It shows the earliest and latest dates and the count, one line per day from day zero to the latest date (60 lines at most, then "…"): "Thu Jan 14, 2027: working day 1", "Sat Jan 16, 2027: not a working day", "Thu Dec 24, 2026: closed". A closed date that is also a weekday not worked is labelled "closed". It changes nothing.
+
+*Foot:* Copy diagnostics (CORE C8), also in Site Health → Info: the settings above (texts included), the time zone string, the number of closed dates and the first and last, the counts of rules by level, the number of overdue orders, HPOS on or off, whether the cart and checkout pages use blocks, the theme type, and the last 20 lines of our event log. No order numbers, names or customer data.
+
+*WP-CLI* (a person at the shell counts as the owner):
+- `wp performant-mto estimate <product-id> [--qty=<n>] [--at=<datetime>] [--format=table|json]`: columns `product`, `rule`, `source`, `day_zero`, `earliest`, `latest`. `--qty` defaults to 1. `--at` is read in store time unless it carries an offset. For a variable product's own id, it prints F3's range across its variations with `source` `variations` and leaves `earliest` and `latest` empty; for a variation's id, that variation's estimate.
+- `wp performant-mto rules [--format=table|json|csv]`: every product and variation whose mode is `own` or `off`, and every category with a rule (`off` rows have empty from, to and applies): `type`, `id`, `name`, `mode`, `from`, `to`, `applies`.
+- `wp performant-mto overdue [--format=table|json|csv]`: every overdue order (no 20 cap, in pages of 100): `order`, `placed`, `ready_by`.
+- Exit codes: 0 when the command finished (an `estimate` with no rule prints "No making time applies." and exits 0); 1 when it stopped on an error (WooCommerce inactive, `no_working_day`); 2 for a value we check and refuse (a product id that doesn't exist, `--qty` below 1, an `--at` that doesn't parse, an unknown `--format`). WP-CLI's own argument errors exit 1 before our code runs.
+
+*Actions of ours* (there are no REST routes of ours):
+
+| Request | Who | Does | Refuses with |
+| --- | --- | --- | --- |
+| `POST admin-post.php?action=perfmto_save` | `manage_woocommerce` and the nonce | saves the settings form | `wp_die` with 403 for a missing capability or a bad nonce; field errors redirect back to the screen with nothing saved for those fields |
+| `GET` our screen with the check fields | `manage_woocommerce` | "Check a date" | values out of range are shown as the F1 errors, with no result |
+
+- [ ] Given a subscriber, or a shop manager without `manage_woocommerce` through the filter, then the screen and the save action answer 403.
+- [ ] Given "Check a date" with W4's moment and 5, then the result is Wed Jan 6, 2027 and the list marks every day from 24 December to 1 January "closed" (26 and 27 December included) and the weekend of 2 and 3 January "not a working day".
+- [ ] Given `wp performant-mto estimate <Oak table> --at="2027-01-13 10:00"`, then `earliest` 2027-01-20, `latest` 2027-01-22, exit 0; with `--qty=0`, exit 2; with the Linen cushion's id, `rule` 3–8 and `source` `variations`, exit 0.
+- [ ] Given every control on the screen, then it works with JavaScript off, and axe-core finds no serious or critical violation.
+
+## 9. Design
+
+- **Components** (17, one job each; CORE excluded): `Lifecycle` (activation, requirement check, feature declarations, uninstall, privacy text), `Settings` (the settings option, its schema and checks), `ClosedDates` (store, check and expand closed dates), `Calendar` (the count of F2; pure), `Rules` (F1's table and the *applies* check), `CategoryRules` (the category form fields and the map option), `Admin\ProductFields` (product and variation fields and saving), `Wording` (every shopper-facing string, `{days}`, date formatting), `Front\ProductLine` (the product page sentence and its automatic placement), `Front\Embed` (the block and the shortcode), `Cart\ItemData` (the cart and checkout entry and its context check), `Order\Recorder` (F5), `Order\Display` (the order screen line, the orders list column, the customer line), `Overdue` (the query and list), `Admin\Screen` (the screen, the save action, "Check a date"), `Status` (header, Site Health, diagnostics content, the failure record), `Cli`.
+- **CORE:** C1, C2, C3, C6, C8, C12, C13. This plugin's C6 event log is kept in the option `perfmto_events` (autoload off; entries older than 30 days and beyond 1,000 are dropped on each write), not in a table: it records at most one event a day. No job runner (C5) and no outside calls (C7): nothing runs in the background. How CORE reaches the repository is settled when it is created.
+- **One clock.** Everything that needs "now" calls `perfmto_now` once per request and passes the moment on; the lab sets it.
+- **Data.**
+
+| Setting / stored data | Where stored | Default | On uninstall (the list in §14) |
+| --- | --- | --- | --- |
+| Settings: `weekdays` (seven booleans), `cutoff` (`HH:MM` or empty), `default_from`, `default_to`, `default_when`, `product_text` (150 characters at most; empty means the translated default), `cart_label` (1 to 60 characters once saved; empty means the translated default), `auto_place`, `show_on_orders`, `has_category_rules` (worked out again from `perfmto_category_rules` on every activation), `saved_at` (UTC time of the last save of our form), `last_failure_date` (store date of the last `no_working_day` event) | option `perfmto_settings` (autoload on; one array) | as F8 | deleted; kept with "Keep data" |
+| Closed dates, 100 entries at most | option `perfmto_closed` (autoload off) | empty | deleted; kept with "Keep data" |
+| Category rules, 500 at most, keyed by category id | option `perfmto_category_rules` (autoload off) | empty | deleted; kept with "Keep data" |
+| Product and variation rules | product meta `_perfmto_mode`, `_perfmto_from`, `_perfmto_to`, `_perfmto_when`, written through the product object | none (read as `inherit`) | deleted; kept with "Keep data" |
+| Line estimates | order item meta `_perfmto_from_date`, `_perfmto_to_date`, `_perfmto_days`, `_perfmto_source`, through the item object | none | deleted; kept with "Keep data" |
+| Whole-order estimate | order meta `_perfmto_ready_by`, `_perfmto_computed_at`, through the order object (HPOS and the posts table alike) | none | deleted; kept with "Keep data" |
+| Private order notes | WooCommerce's order notes | — | never touched: they are WooCommerce's order history |
+| Schema version | option `perfmto_db_version` (autoload on; CORE C12) | set on activation | deleted; kept with "Keep data" |
+| Event log (`no_working_day`, at most one a day) | option `perfmto_events` (autoload off; CORE C6), 30 days, cap 1,000 | empty | deleted; kept with "Keep data" |
+| Form errors | transients `perfmto_err_<user id>_<kind>_<id>`, 60 seconds | none | deleted always |
+| Keep data on uninstall | option `perfmto_keep_data` (autoload off) | off | deleted; kept with "Keep data" (so it stays ticked) |
+
+No custom table, the event log included. `_perfmto_ready_by` is a `Y-m-d` string so that the overdue query can compare it as text; dates are never stored as timestamps.
+
+- **Hooks for developers** (public API, STANDARDS N7). Filters: `perfmto_capability`; `perfmto_now( DateTimeImmutable $now )`; `perfmto_rule( ?array $rule, WC_Product $product, int $quantity )`, where `$rule` is `null` or `[ 'from' => int, 'to' => int, 'when' => 'always'|'backorder', 'source' => string ]`, called after F1's table and before the *applies* check; it may return `null` or a changed array, whose values are checked again (1 to 250, to ≥ from; a result that fails means no estimate); a changed rule's `source` is recorded as returned, or as `filter` when the returned array has no `source` or the callback altered the days but left `source` unchanged; `perfmto_date_format( string $format )`; `perfmto_product_text( string $html, WC_Product $product )`, where `$html` is the whole escaped `<p>` element; `perfmto_closed_dates( array $entries )`, entries shaped like `perfmto_closed`'s (`[ 'from' => 'Y-m-d', 'to' => 'Y-m-d'|'', 'yearly' => bool ]`), applied when the list is read, so added entries are not stored and do not count toward the 100 cap, but are checked like stored ones and dropped when invalid. Action: `perfmto_order_estimated( WC_Order $order, string $ready_by )`, fired by F5 only when it adds a note (step 5).
+- **Admin UI.** One submenu, WooCommerce → Made to Order (STANDARDS N2). Fields on the product, variation and category forms; one column in the orders list. No dashboard widget, no admin-bar item, no notice outside our screen.
+- **Component → flows map.**
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/Calendar.php`, `src/ClosedDates.php` | F2, F4, F5, F8 (Check a date) | administrator, shop_manager |
+| `src/Settings.php`, `src/Admin/Screen.php` | F2, F8 | administrator, shop_manager, subscriber (refused) |
+| `src/Rules.php` | F1, F3, F4, F5 | shop_manager, logged-out shopper |
+| `src/Admin/ProductFields.php` | F1 | shop_manager |
+| `src/CategoryRules.php` | F1 | shop_manager |
+| `src/Wording.php` | F3, F4, F6 | logged-out shopper, customer |
+| `src/Front/ProductLine.php`, `src/Front/Embed.php`, `blocks/made-to-order/` | F3 | logged-out shopper |
+| `src/Cart/ItemData.php` | F4 | logged-out shopper, customer |
+| `src/Order/Recorder.php` | F5 | logged-out shopper (guest checkout), customer |
+| `src/Order/Display.php` | F6 | shop_manager, customer |
+| `src/Overdue.php`, `src/Status.php` | F7, F8 | administrator, shop_manager |
+| `src/Cli.php` | F8 | shell user |
+| `src/Lifecycle.php` | §11, §14 | administrator, network administrator |
+
+## 10. Performance budget
+
+**What counts as a query of ours:** a query whose call stack, recorded by the perf mu-plugin with `SAVEQUERIES`, has a function or method of `Performant\MadeToOrder` in it, except queries made inside WooCommerce's own product, cart and order functions, whose cost is WooCommerce's. Numbers are with no persistent object cache.
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| Front-end pages other than a single product, the cart and the checkout (active vs inactive) | +0 queries, and no script, style or markup of ours (PR gate); time judged nightly | QUALITY.md §5, and the org pain suite's front-end check |
+| A single product page | 1 query of ours at most (the category rules, read only when `has_category_rules` is true); 2 for a variable product (its variations' meta, read in one query); one `<p>` of markup; no script or style | a test on the fixture's product pages |
+| The cart page, the checkout page, and each Store API cart or checkout request | 2 queries of ours at most, however many items (closed dates and category rules, each read once per request) | a test with 1 item and with 50 |
+| Placing an order | the reads above; our code calls `$order->save()` exactly once and `add_order_note()` at most once; no HTTP request; under 20 ms of our own time for 50 lines (nightly) | a test on the checkout request |
+| Orders list, 20 orders | +2 queries at most against the plugin inactive, HPOS on and off | a test on the list |
+| Our screen | 8 queries of ours at most; under 300 ms (nightly) | large fixture |
+| Autoloaded options | `perfmto_settings` and `perfmto_db_version` together under 1,400 bytes with every field at its longest (text limits are counted in characters, `mb_strlen()`; the test fills them with 4-byte characters) | autoload test (STANDARDS §4.3) |
+| Background work | none | — |
+
+## 11. Compatibility
+
+- Versions: the `PRODUCTION_PROFILE.md` floors and matrix, with WooCommerce's current release and the one before it. When WooCommerce is not active or is older, the plugin says so on the Plugins screen (CORE C1) and does nothing else, keeping its block and shortcode registered and printing nothing; it never causes a fatal error.
+- **HPOS:** declared compatible (`custom_order_tables`) through `FeaturesUtil::declare_compatibility` on `before_woocommerce_init` (§16). Orders are read and written only through `WC_Order` and its items, never through the posts API, except uninstall's deletes by meta key (§14). Every order test runs with HPOS on and off, and with compatibility mode (both stores in sync).
+- **Cart and checkout blocks:** declared compatible (`cart_checkout_blocks`) the same way. The plugin adds item data through `woocommerce_get_item_data`, which the Store API passes to the blocks, and records the order on the Store API's own hook; it adds no script to those pages. Tested with the Cart, Checkout and Mini-Cart blocks and with the classic `[woocommerce_cart]` and `[woocommerce_checkout]` shortcodes.
+- **Products:** simple products and variations of variable products. Grouped and external products get no estimate; a subscription or bundle product is treated as the product type it extends and is not tested in v0.1.
+- **Stock:** read with `get_stock_status()`, `is_in_stock()` and `is_on_backorder()`; never written. Tested with stock managed and not, and with backorders "No", "Allow, but notify" and "Allow".
+- **Taxes and rounding:** not touched; the plugin shows no price.
+- **Page caches:** product pages hold no date, so a cached copy stays right until a making time changes or, for a rule that applies only on backorder, until stock changes (page caches that purge on stock change handle this); LiteSpeed Cache with page caching on is in the nightly conflict run. The owner clears the cache after changing a making time, as for any product change (the readme says so).
+- **Time:** the site's time zone setting. A UTC-offset setting works and shows the amber line of F7.
+- Themes and builders: a block theme (Twenty Twenty-Five with WooCommerce's templates), a classic theme (Storefront), Elementor (shortcode widget), and Oxygen (shortcode; checked by hand at release, QUALITY.md §7, not in CI).
+- Multisite: supported, each site with its own settings and rules. There is no table to create, so new sites and sites that existed before network activation need nothing: `Lifecycle` sets `perfmto_db_version` the first time our screen is opened or a WP-CLI command of ours runs there. Network uninstall walks the sites 100 at a time, and each site's own `perfmto_keep_data` decides for that site.
+- Translations: every string translatable, plural forms for `{days}`; RTL-safe markup (no CSS of ours).
+
+## 12. Tests that prove it
+
+**The made-to-order lab.** The plugin makes no outside call, so the lab stands in for time and the store, not for a network. A dev-only mu-plugin sets `perfmto_now` from a test header or a WP-CLI flag, captures every `wp_mail()` call, and logs every host the browser and the site contact (expected: none but the site). A page-cache stand-in stores the first logged-out response for a product page and serves that copy to later logged-out requests. The product fixture `tests/fixtures/made-to-order` sets the store to America/Toronto, the date format "F j, Y", Monday to Friday, no cut-off, closed 2026-12-24 to 2027-01-01 and 2026-07-01 every year, and creates:
+- categories Furniture (rule 10–15, always) and Sale (rule 2, always);
+- Oak table (simple, own 5–7, always); Walnut shelf (simple, in Furniture); Sofa (simple, in Furniture and Sale); Mug (simple, own 10, on backorder; stock managed, 2 in stock, backorders "Allow, but notify"); Gift card (simple, no rule, no category); Linen cushion (variable, own 3, always; variations Small "Same as the product", Large own 8, Sample "Not made to order"); a grouped product;
+- for the large runs, 2,000 products with variations and 20,000 orders from QUALITY.md §4's large fixture, 500 category rules and 100 closed dates.
+
+| Pain # / flow # | Test (type, file) | Passes when |
+| --- | --- | --- |
+| P1, F1 | PHPUnit `RulesTest`, `CategoryRulesTest`; Playwright `fields.spec` | every F1 criterion; each line of the rule table |
+| P2 | `fresh-install.spec`; the build's readiness check | working days, cut-off, closed dates, variation rules and order display all work on a fresh install; nothing asks for an account, a key or a card; no licence code is in the build |
+| P3, F2, Must never 3 | PHPUnit `CalendarTest` (W1 to W15 and the edge cases), `ClosedDatesTest` | every worked example; W5 and W7 fail if the code uses UTC or a fixed offset |
+| P4, §11 | the WooCommerce matrix | every order criterion with HPOS on, off and in compatibility mode; the classic and block cart and checkout |
+| P5, F5, F6 | PHPUnit `RecorderTest`, `DisplayTest`; Playwright `checkout.spec`, `orders.spec` | every F5 and F6 criterion |
+| P6, F7 | PHPUnit `OverdueTest`, `StatusTest`; Playwright `screen.spec` | the overdue list and column; the status-header table |
+| P7, Must never 1 | a string test over the `.pot` file; Playwright `product.spec` | no shipped string contains "guarantee", "will ship", "delivered by" or a countdown; every date shown is beside the cart label |
+| Must never 2 | PHPUnit `RecorderTest`; a source scan in `bin/check` | order status, totals and product stock are equal with the plugin active and inactive; `src/` calls none of `set_status`, `update_status`, `wc_update_product_stock`, `set_stock_quantity`, `set_stock_status`, `set_backorders`, `set_price`, `set_regular_price`, `set_sale_price` |
+| Must never 4 | Playwright `cache.spec` with the stand-in | every product page in the fixture contains no date; the cached copy of the Oak table's page served a day later on the lab clock is still true |
+| Must never 5 | the lab's mail capture | with the setting off, the emails WooCommerce sends for a fixture order are byte-identical with the plugin active and inactive; the plugin itself never calls `wp_mail()` |
+| Must never 6 | the request log; the org pain suite (`no-outbound.spec`) | no request to another host in any suite |
+| Must never 7 | a database scan after `checkout.spec` | no option, transient, user meta or cookie of ours holds anything about a visitor; our only order data is F5's keys |
+| Must never 8 | large fixture, nightly | every budget of §10 with 500 category rules, 100 closed dates and 50-item carts; the caps hold |
+| F3 | Playwright `product.spec`, `embed.spec`, `a11y.spec` | every F3 criterion; classic and block themes; the block, the shortcode and automatic placement |
+| F4 | Playwright `cart.spec` | every F4 criterion in the classic and block cart and checkout |
+| F8 | Playwright `screen.spec`, `permissions.spec`; PHPUnit `CliTest` | the form's checks, "Check a date", 403 answers, exit codes, the diagnostics content |
+| §14 | upgrade and uninstall suites (CORE C12, C14); PHPUnit `LifecycleTest` | the leftover scan is empty after uninstall: no options, product meta, order item meta or order meta of ours, in either order store; private notes remain. With "Keep data" ticked: uninstall, reinstall and activate, then at W1's moment `wp performant-mto estimate` gives the same `rule`, `source`, `earliest` and `latest` for every fixture product as before uninstalling (the Walnut shelf's category rule included), the F5 order's column shows the same date, and every option in §14's table is unchanged; deactivate and activate change no setting |
+
+Edge cases to test, each with its expected result: a rule of 250 (accepted) and 251 (refused); the cut-off at 00:00 (every order starts the next day, W14); an order at exactly the cut-off (after it); a closed range of 366 days counting both ends (accepted) and 367 (refused); two closed entries that overlap (both apply, no error); a closed date in the past (kept, ignored by the count); 29 February every year (F2); a product in a category whose parent has a rule but which has none itself (no rule from the parent); a variation of a product set to "Not made to order" whose own mode is `own` (the variation's rule, line 2 before line 3); a variable product whose only rules apply on backorder (no product-page sentence; the cart is exact); a quantity change in the block cart (the Store API answer has the new entry or none); a cart left open across midnight (the next request shows the new day's dates); an order whose items were refunded (its estimate unchanged); the product page text with HTML in it (escaped, shown as text); the site's time zone changed after orders were placed (recorded dates unchanged; overdue uses the new zone's "today").
+
+## 13. Privacy, security and outside connections
+
+- **External requests: none.** The plugin makes no HTTP request from the server and loads nothing from another host in the browser. The readme's "External services" section says so. Nothing is ever sent to us. No account with us, no card, no email address asked for.
+- **Cookies:** none of ours.
+- **Email:** the plugin sends none. With the owner's switch on, it adds one line per item to the order emails WooCommerce itself sends (F6).
+- **Personal data stored:** none about a person. An order's estimate is two dates, a number of days and where the rule came from, stored on the order and its lines; it names no one and holds no address, IP address or account. When WooCommerce exports or erases a customer's orders, our dates are not personal data and are left as they are; no exporter or eraser of our own is registered. `Lifecycle` adds a privacy-policy suggestion (CORE C13) saying that the plugin stores estimated dates on orders and nothing else about shoppers. The overdue list shows the customer's name as WooCommerce's orders list does, to users who can manage the store.
+- **Security beyond STANDARDS §3:** no public routes and no front-end input; the product page, cart and order code read only the store's own settings and the cart's own items. Texts the owner writes are stored as plain text and escaped when shown (`esc_html`; the `{days}` part is ours). Our screen and its action need `manage_woocommerce` and a nonce; product, variation and category fields are saved inside WooCommerce's and WordPress's own forms, after their own capability and nonce checks, with our values sanitised to whole numbers and the allowed slugs.
+
+## 14. Install, upgrade, deactivate, uninstall
+
+- **Activate:** adds `perfmto_db_version` and each default setting only where it is missing (the product page text and cart label are stored empty, meaning "the translated default", which the form shows and the front end uses until the owner saves their own), so deactivating and activating again changes no setting; works out `has_category_rules` again from `perfmto_category_rules`. Creates no table, schedules nothing, makes no request and shows no notice.
+- **Upgrade:** versioned, idempotent migrations keyed on `perfmto_db_version` (CORE C12); v0.1 is the first version.
+- **Deactivate:** nothing runs in the background, so nothing stops; all data stays. Product pages, the cart and the checkout stop showing estimates; orders keep their notes. A page with the block shows nothing in its place; a page with the shortcode shows the shortcode's text, as WordPress does for any shortcode whose plugin is off (the readme says so).
+- **Uninstall.** This is the one list; §9's last column points to it.
+
+| What | Without "Keep data" | With "Keep data" |
+| --- | --- | --- |
+| Options `perfmto_settings`, `perfmto_closed`, `perfmto_category_rules`, `perfmto_events`, `perfmto_db_version`, `perfmto_keep_data` | deleted | kept |
+| Product and variation meta `_perfmto_mode`, `_perfmto_from`, `_perfmto_to`, `_perfmto_when` | deleted by key from the posts meta table, then the object cache flushed for those products | kept |
+| Order item meta `_perfmto_from_date`, `_perfmto_to_date`, `_perfmto_days`, `_perfmto_source` | deleted by key from WooCommerce's order item meta table | kept |
+| Order meta `_perfmto_ready_by`, `_perfmto_computed_at` | deleted by key from the HPOS order meta table and from the posts meta table (both, so compatibility mode is clean) | kept |
+| Transients `perfmto_err_*` | deleted | deleted |
+| Private order notes | never touched (WooCommerce's) | never touched |
+
+Every delete by key, product meta included, runs 1,000 rows per query until none remain. Because "Keep data" keeps every setting and rule, a reinstall gives the same estimates as before, with `has_category_rules` worked out again on activation.
+
+- **Multisite:** as §11.
+
+## 15. Open questions
+
+1. **The Store API's item data.** The Store API applies `woocommerce_get_item_data` and drops entries whose value is not a scalar, and its docblock asks for a `raw_key` (§16); the exact keys it reads for the label (`key` or `name`) and whether the Cart and Checkout blocks show every entry were not read from the source. *The developer confirms with `cart.spec` in the first issue of milestone 3.*
+2. **The order hooks.** `woocommerce_checkout_order_processed` fires after the classic checkout creates the order and before payment; `woocommerce_store_api_checkout_order_processed` fires after the Store API has populated and validated the order, before payment, and the code after it checks that the order was saved (§16). Not yet confirmed: that in both, the line items are final and WooCommerce has not yet reduced stock (so `is_on_backorder( $quantity )` sees the stock the shopper saw), and that our one `save()` inside the Store API hook is safe. *The developer confirms with `checkout.spec` in milestone 4; if stock is already reduced, the backorder check adds the line's quantity back before testing.*
+3. **The order details in block themes.** WooCommerce's email item template fires `woocommerce_order_item_meta_end` (§16). That its order details template does on the classic order-received page and My Account, and that the Order Confirmation blocks of a block theme do, was not read. *The developer confirms in milestone 4; where the action does not fire, the line is added through `woocommerce_order_item_get_formatted_meta_data` for those pages only.*
+4. **The orders list column.** The HPOS screen's hooks `manage_woocommerce_page_wc-orders_columns` and `manage_woocommerce_page_wc-orders_custom_column` come from a tutorial, not WooCommerce's docs (§16); the posts screen's are `manage_edit-shop_order_columns` and `manage_shop_order_posts_custom_column`. Whether the list primes order meta (so the column adds no query) and whether `wc_get_orders()` honours `meta_query` on both stores was not tested. *The developer confirms in milestone 4 and records the hook names in the component's README.*
+5. **Block themes.** The block names of WooCommerce's classic single-product block and of the Single Product template, used by F7's amber line, and whether `woocommerce_single_product_summary` fires inside that classic block, were not read. *The developer confirms in milestone 2.*
+6. **The admin order screen.** That `woocommerce_after_order_itemmeta` fires once per line on the order screen with HPOS on and off, and that our underscore keys would otherwise be listed raw. WooCommerce 11.0 stops saving item meta hidden through `woocommerce_hidden_order_itemmeta` from the "Add meta" button (§16), which is what we want for our keys. *The developer confirms in milestone 4.*
+7. **WooCommerce's version numbers** for the readme header ("WC requires at least", "WC tested up to") are not stated here. *The developer reads the current release and the one before it when the first issue is built.*
+8. **The classic checkout's refresh.** That `is_checkout()` is true during WooCommerce's checkout refresh request, so the review table keeps the entry. *The developer confirms in milestone 3; if not, the context check also accepts that request by its action name.*
+
+## 16. Sources
+
+- WPC Estimated Delivery Date for WooCommerce: https://id.wordpress.org/plugins/wpc-estimated-delivery-date/ (version 4.0.7, installs, ratings by star, free and premium features; read 2026-12-19). Its reviews: https://wordpress.org/support/plugin/wpc-estimated-delivery-date/reviews/ (read 2026-12-19). Its forum thread: https://wordpress.org/support/topic/error-in-delivery-date/ (2025; read 2026-12-19).
+- Estimated delivery date per product for WooCommerce: https://hr.wordpress.org/plugins/estimate-delivery-date-for-woocommerce/ (version 4.11.63, installs, ratings by star, free and Pro features, the $34 price; page copy of 2026-10-29). Its forum list, with the thread titles cited in §3: https://wordpress.org/support/plugin/estimate-delivery-date-for-woocommerce/ (read 2026-12-19).
+- Estimated Delivery for WooCommerce: https://wordpress.org/plugins/estimated-delivery-for-woocommerce/ (version 2.0.1, installs, ratings, features; page copy of 2026-12-05). Its thread: https://wordpress.org/support/topic/only-display-todays-date/ (2024; read 2026-12-19).
+- QuickShipD: https://wordpress.org/plugins/quickshipd/ (version 1.0.11, installs, ratings, features; page copy of 2026-12-18).
+- Product Lead Time: https://woocommerce.com/products/product-lead-time/ (price, rating, version, requirements, features; read 2026-12-19).
+- Delivery Lead Time: https://woocommerce.com/products/delivery-lead-time/ (price, version, requirements, features; read 2026-12-19) and https://woocommerce.com/document/delivery-lead-time/ (rules, working days, cut-off, holidays counted as weekdays by default; read 2026-12-19).
+- WooCommerce Lead Time: https://barn2.com/wordpress-plugins/woocommerce-lead-time/%20 (prices, features; read 2026-12-19).
+- Stock Manager for WooCommerce: https://wordpress.org/plugins/woocommerce-stock-manager/ (read 2026-12-19). ATUM: https://wordpress.org/plugins/atum-stock-manager-for-woocommerce/ (read 2026-12-19). Pre-Orders for WooCommerce: https://wordpress.org/plugins/pre-orders-for-woocommerce/ (page copy of 2026-12-11). Installs and dates of 2026-12-06 in factory `research/performant-made-to-order.md`.
+- WooCommerce forum threads: https://wordpress.org/support/topic/backorders-and-lead-times/ (2021) and the "estimated delivery" tag, https://wordpress.org/support/topic-tag/estimated-delivery/, with https://wordpress.org/support/topic/update-customer-with-changes-in-estimated-delivery-details/ (2015) (read 2026-12-19).
+- Etsy, processing times and "ship by" dates (processing starts the day after purchase; only the days on the shop's schedule count; the shop's time zone; the longest processing time in an order sets its date): https://help.etsy.com/hc/en-us/articles/115015588087-How-to-Set-Processing-Times-and-Ship-By-Dates (page copy of 2026-12-03).
+- WooCommerce, order statuses (Processing: paid, stock reduced, awaiting fulfilment; Completed: fulfilled): https://woocommerce.com/document/managing-orders/order-statuses/ (page copy of 2026-12-18).
+- WooCommerce, adding a custom field to simple and variable products (`woocommerce_product_options_inventory_product_data`, `woocommerce_process_product_meta`, `woocommerce_variation_options_inventory`, `woocommerce_save_product_variation`, display on `woocommerce_single_product_summary` at 21): https://developer.woocommerce.com/docs/best-practices/data-management/adding-a-custom-field-to-variable-products (read 2026-12-19).
+- WooCommerce, `WC_Product::is_on_backorder()`: https://wp-kama.com/plugin/woocommerce/function/WC_Product::is_on_backorder (a copy of WooCommerce's source, read 2026-12-19).
+- WooCommerce, `CartItemSchema::get_item_data()` (applies `woocommerce_get_item_data`; scalar values only; `raw_key`; tags stripped): https://wp-kama.com/plugin/woocommerce/function/CartItemSchema::get_item_data (read 2026-12-19).
+- WooCommerce, the Store API's `OrderController` (line items rebuilt through `create_order_line_items()` when the cart changes): https://woocommerce.github.io/code-reference/files/woocommerce-src-storeapi-utilities-ordercontroller.html (read 2026-12-19).
+- WooCommerce, `WC_Checkout::process_checkout()` (`woocommerce_checkout_order_processed` after the order is created, before payment): https://wp-kama.com/plugin/woocommerce/function/WC_Checkout::process_checkout (read 2026-12-19). `woocommerce_store_api_checkout_order_processed` (since 7.2.0; before payment): https://wp-kama.com/plugin/woocommerce/hook/woocommerce_store_api_checkout_order_processed (page copy of 2026-12-10).
+- WooCommerce, the email item template (`woocommerce_order_item_meta_start` and `_end` with `$plain_text`): https://woocommerce.github.io/code-reference/files/woocommerce-templates-emails-email-order-items.html (read 2026-12-19).
+- WooCommerce, reserved order item meta in the admin (11.0): https://developer.woocommerce.com/2026/08/18/reserved-order-item-meta-admin/ (read 2026-12-19).
+- WooCommerce, HPOS recipe book (`FeaturesUtil::declare_compatibility` on `before_woocommerce_init`; order meta through the order object): https://developer.woocommerce.com/docs/features/high-performance-order-storage/recipe-book/ (read 2026-12-19). `meta_query` in order queries: https://developer.woocommerce.com/docs/features/high-performance-order-storage/wc-order-query-improvements/ (page copy of 2026-12-18). The HPOS orders-list column hooks, from a tutorial: https://tychesoftwares.com/how-to-add-a-custom-filter-field-and-custom-column-in-woocommerce-admin-orders-page (read 2026-12-19).
+- WooCommerce, configuring caching plugins (exclude cart, checkout and My Account): https://developer.woocommerce.com/docs/best-practices/performance/configuring-caching-plugins (page copy of 2026-12-19).
+- WordPress, `wp_timezone_string()` (a city name, or a UTC offset such as `-06:30`): https://developer.wordpress.org/reference/functions/wp_timezone_string/ (page copy of 2026-09-26). The `{$taxonomy}_edit_form_fields` and `edited_{$taxonomy}` hooks: https://developer.wordpress.org/reference/hooks/taxonomy_edit_form_fields/ and https://developer.wordpress.org/reference/hooks/edited_taxonomy/ (listed in search results on 2026-12-19; not opened).

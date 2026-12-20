@@ -10,3 +10,8 @@ parameters:
 		- src
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
+	# WooCommerce's classes are not analysable here (no stubs, no new dependency): Rules reads them at runtime.
+	ignoreErrors:
+		-
+			message: '#WC_Product|wc_get_product#'
+			path: src/Rules.php

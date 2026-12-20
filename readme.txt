@@ -17,6 +17,8 @@ Set a making time on a product under Product data → Inventory, or on each vari
 
 Under WooCommerce → Made to Order you set the working days, the cut-off time, closed dates, a store default making time, and the texts shoppers see.
 
+In the cart and at checkout, each item with a making time shows its estimated ready-to-ship date beside it, in the classic cart and checkout and in the Cart and Checkout blocks.
+
 == Frequently Asked Questions ==
 
 = Where are the settings? =

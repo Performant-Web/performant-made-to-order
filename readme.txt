@@ -19,6 +19,8 @@ Under WooCommerce → Made to Order you set the working days, the cut-off time, 
 
 In the cart and at checkout, each item with a making time shows its estimated ready-to-ship date beside it, in the classic cart and checkout and in the Cart and Checkout blocks.
 
+The estimate shown at checkout is stored on the order, on each line and for the whole order, with one private order note. Nothing is emailed to the customer.
+
 == Frequently Asked Questions ==
 
 = Where are the settings? =

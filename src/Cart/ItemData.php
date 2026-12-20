@@ -85,7 +85,7 @@ class ItemData {
 	 * @param int               $quantity The line's quantity.
 	 * @param DateTimeImmutable $now      The request's moment.
 	 * @param bool              $record   Whether a no_working_day result is recorded.
-	 * @return array{rule:array<string,mixed>,earliest:string,latest:string}|null
+	 * @return array{rule:array<string,mixed>,day_zero:string,earliest:string,latest:string}|null
 	 */
 	public static function estimate( WC_Product $product, int $quantity, DateTimeImmutable $now, bool $record ): ?array {
 		$rule = Rules::for_product( $product, $quantity );
@@ -103,6 +103,7 @@ class ItemData {
 		}
 		return array(
 			'rule'     => $rule,
+			'day_zero' => (string) ( $result['day_zero'] ?? '' ),
 			'earliest' => (string) $result['earliest'],
 			'latest'   => (string) $result['latest'],
 		);

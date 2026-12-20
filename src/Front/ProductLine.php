@@ -99,6 +99,17 @@ class ProductLine {
 	}
 
 	/**
+	 * The shortest and longest making time over a variable product's options, for WP-CLI.
+	 *
+	 * @param WC_Product $product The variable product.
+	 * @return array{0:int,1:int}|null
+	 */
+	public static function variation_range( WC_Product $product ): ?array {
+		$range = self::variable_range( $product );
+		return $range ? array( $range[0], $range[1] ) : null;
+	}
+
+	/**
 	 * From, to and whether the options vary, for a simple product.
 	 *
 	 * @param WC_Product $product The product.

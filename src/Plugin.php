@@ -33,6 +33,11 @@ final class Plugin {
 		// SPEC §11: the block and shortcode stay registered without WooCommerce and print nothing.
 		Front\Embed::register();
 
+		// SPEC §8 F8: registered before the requirement check, so every subcommand can say WooCommerce is missing.
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'performant-mto', Cli::class );
+		}
+
 		$unmet = Requirements::woocommerce_unmet( defined( 'WC_VERSION' ) ? WC_VERSION : null );
 		if ( null !== $unmet ) {
 			// SPEC §11: say so on the Plugins screen and register nothing else.

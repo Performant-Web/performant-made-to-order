@@ -31,6 +31,10 @@ Under WooCommerce → Made to Order.
 
 Under WooCommerce → Made to Order, use "Check a date": enter a date, a time and a making time, and it lists every day from day zero to the latest date, marking closed days and days not worked. It changes nothing.
 
+= Is there a WP-CLI command? =
+
+Yes. `wp performant-mto estimate <product-id> [--qty=<n>] [--at=<datetime>] [--format=table|json]` works out the estimate for a product and records nothing. `wp performant-mto rules [--format=table|json|csv]` lists every product, variation and category with its own making time. `wp performant-mto overdue [--format=table|json|csv]` lists every overdue order. The commands change nothing.
+
 = Why do product pages show working days and not a date? =
 
 Product pages are often kept by a page cache, and a date on a cached page would go out of date. Working days stay true. If you use a page cache, clear it after you change a making time.

@@ -46,3 +46,4 @@ Not unless you switch it on. Under WooCommerce → Made to Order, tick "Show the
 
 = 0.1.0 =
 * In development.
+* The orders list shows a "Ready to ship (est.)" column after Status, with "Overdue" in bold for an order still Processing past its date.

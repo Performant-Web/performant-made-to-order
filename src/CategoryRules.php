@@ -74,6 +74,23 @@ class CategoryRules {
 	}
 
 	/**
+	 * Every category with a valid rule, by term id ascending, for WP-CLI.
+	 *
+	 * @return array<int,array{from:int,to:int,when:string}>
+	 */
+	public static function entries(): array {
+		$out = array();
+		foreach ( array_keys( self::map() ) as $term_id ) {
+			$entry = self::valid( self::map()[ $term_id ] );
+			if ( null !== $entry ) {
+				$out[ (int) $term_id ] = $entry;
+			}
+		}
+		ksort( $out );
+		return $out;
+	}
+
+	/**
 	 * Print the fields on the add form.
 	 */
 	public static function render_add(): void {

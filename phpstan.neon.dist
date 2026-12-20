@@ -40,6 +40,12 @@ parameters:
 			message: '#WC_Order|wc_get_orders|OrderUtil|unresolvable type#'
 			path: src/Overdue.php
 		-
+			message: '#WP_CLI#'
+			path: src/Plugin.php
+		-
+			message: '#WC_Order|WC_Product|wc_get_product|wc_get_products|wc_get_product_types|WP_CLI#'
+			path: src/Cli.php
+		-
 			message: '#WC_Order#'
 			path: src/Admin/views/overdue.php
 		-

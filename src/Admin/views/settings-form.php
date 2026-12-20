@@ -5,6 +5,7 @@
  * @package Performant\MadeToOrder
  *
  * @var array<string,mixed> $view settings, errors, failed, stored, saved.
+ * @var array{colour:string,text:string,link:string,label:string} $header From Status::header(), for views/status-header.php.
  * @var array{orders: WC_Order[], total: int} $overdue From Overdue::find(), for views/overdue.php.
  */
 
@@ -71,6 +72,8 @@ $perfmto_cart = '' === (string) $perfmto_s['cart_label'] ? Wording::default_cart
 ?>
 <div class="wrap">
 	<h1><?php esc_html_e( 'Made to Order', 'performant-made-to-order-for-woocommerce' ); ?></h1>
+
+	<?php require __DIR__ . '/status-header.php'; ?>
 
 	<?php if ( $view['saved'] ) : ?>
 		<?php if ( $perfmto_errors || $perfmto_failed ) : ?>

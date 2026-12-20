@@ -7,8 +7,9 @@
 
 namespace Performant\MadeToOrder\Admin;
 
-use Performant\MadeToOrder\ClosedDates;
 use Performant\MadeToOrder\Calendar;
+use Performant\MadeToOrder\ClosedDates;
+use Performant\MadeToOrder\Lifecycle;
 use Performant\MadeToOrder\Overdue;
 use Performant\MadeToOrder\Plugin;
 use Performant\MadeToOrder\Settings;
@@ -67,6 +68,7 @@ final class Screen {
 		if ( ! current_user_can( self::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'performant-made-to-order-for-woocommerce' ), '', array( 'response' => 403 ) );
 		}
+		self::set_up_if_needed();
 		$now     = Plugin::now();
 		$overdue = Overdue::find( $now->format( 'Y-m-d' ) );
 		$header  = Status::header( $now );
@@ -174,6 +176,16 @@ final class Screen {
 	}
 
 	/**
+	 * Set up a site that was never activated, such as a new multisite site (SPEC §11). The version option is
+	 * autoloaded, so a site already set up pays no extra query and nothing is written.
+	 */
+	private static function set_up_if_needed(): void {
+		if ( false === get_option( Lifecycle::DB_VERSION_OPTION ) ) {
+			Lifecycle::ensure();
+		}
+	}
+
+	/**
 	 * Handle the form post.
 	 */
 	public static function save(): void {
@@ -181,6 +193,7 @@ final class Screen {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-made-to-order-for-woocommerce' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::ACTION );
+		self::set_up_if_needed();
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checked above; Settings::check() and ClosedDates::check_row() validate every field.
 		$input = isset( $_POST['perfmto'] ) && is_array( $_POST['perfmto'] ) ? wp_unslash( $_POST['perfmto'] ) : array();

@@ -10,7 +10,7 @@ test.describe( 'The estimate on an order', () => {
 
 	test.beforeAll( () => {
 		for ( const option of [ 'timezone_string', 'date_format', 'perfmto_settings' ] ) {
-			saved[ option ] = testsCli( `wp option get ${ option } --format=json || true` ).trim();
+			saved[ option ] = testsCli( `wp option get ${ option }${ 'perfmto_settings' === option ? ' --format=json' : '' } || true` ).trim();
 		}
 		testsCli( `wp option update timezone_string America/Toronto && wp option update date_format 'F j, Y' && wp eval 'update_option( "perfmto_settings", array_merge( (array) get_option( "perfmto_settings", array() ), array( "show_on_orders" => false ) ) );'` );
 		user = testsCli( 'wp user create orders-shopper orders-shopper@example.com --role=customer --user_pass=shopper-pass-123 --porcelain' ).trim();

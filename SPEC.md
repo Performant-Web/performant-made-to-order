@@ -153,7 +153,7 @@ Each flow says where its code lives (namespace `Performant\MadeToOrder`, under `
 | Level | Where | Stored | Choices |
 | --- | --- | --- | --- |
 | Product | Product data → Inventory (hook `woocommerce_product_options_inventory_product_data`; saved on `woocommerce_process_product_meta` through the product object) | product meta `_perfmto_mode`, `_perfmto_from`, `_perfmto_to`, `_perfmto_when` | Made to order: "Use the category or store setting" (`inherit`, default), "Set a making time" (`own`), "Not made to order" (`off`); with `own`: from, to, "Applies: always / only when on backorder" |
-| Variation | each variation's inventory options (`woocommerce_variation_options_inventory`; saved on `woocommerce_save_product_variation` through the variation object) | the same four keys on the variation | "Same as the product" (`inherit`, default), `own`, `off` |
+| Variation | each variation's panel, after its other options (`woocommerce_product_after_variable_attributes`, which WooCommerce always shows; `woocommerce_variation_options_inventory` sits inside the "Manage stock?" block and is hidden unless the variation manages stock; saved on `woocommerce_save_product_variation` through the variation object) | the same four keys on the variation | "Same as the product" (`inherit`, default), `own`, `off` |
 | Category | Products → Categories, add and edit forms (`product_cat_add_form_fields`, `product_cat_edit_form_fields`; saved on `created_product_cat`, `edited_product_cat`) | option `perfmto_category_rules` (F1 below, §9) | from and to (both blank: no rule), applies |
 | Store | our screen (F8) | option `perfmto_settings` keys `default_from`, `default_to`, `default_when` | from and to (both blank: no store default, the default), applies |
 

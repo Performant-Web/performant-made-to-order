@@ -29,7 +29,8 @@ final class ProductFields {
 	public static function register(): void {
 		add_action( 'woocommerce_product_options_inventory_product_data', array( self::class, 'render_product' ) );
 		add_action( 'woocommerce_process_product_meta', array( self::class, 'save_product' ) );
-		add_action( 'woocommerce_variation_options_inventory', array( self::class, 'render_variation' ), 10, 3 );
+		// Not woocommerce_variation_options_inventory: WooCommerce hides that inside "Manage stock?".
+		add_action( 'woocommerce_product_after_variable_attributes', array( self::class, 'render_variation' ), 10, 3 );
 		add_action( 'woocommerce_save_product_variation', array( self::class, 'save_variation' ), 10, 2 );
 	}
 

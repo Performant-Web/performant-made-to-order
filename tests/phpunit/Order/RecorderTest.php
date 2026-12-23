@@ -50,11 +50,12 @@ class RecorderTest extends \WP_UnitTestCase {
 		ClosedDates::flush();
 		ItemData::reset();
 		delete_option( 'woocommerce_custom_orders_table_enabled' );
+		delete_option( 'woocommerce_custom_orders_table_data_sync_enabled' );
 		parent::tear_down();
 	}
 
 	/**
-	 * Both order stores.
+	 * Both order stores, and HPOS in compatibility mode (both stores in sync).
 	 *
 	 * @return array<string,array<int,string>>
 	 */
@@ -62,17 +63,24 @@ class RecorderTest extends \WP_UnitTestCase {
 		return array(
 			'posts' => array( 'no' ),
 			'hpos'  => array( 'yes' ),
+			'sync'  => array( 'sync' ),
 		);
 	}
 
+	/**
+	 * Switch the order store. 'sync' is HPOS authoritative with WooCommerce's data sync on.
+	 *
+	 * @param string $hpos 'no', 'yes' or 'sync'.
+	 */
 	private function use_store( string $hpos ): void {
-		if ( 'yes' === $hpos ) {
+		if ( 'no' !== $hpos ) {
 			$tables = wc_get_container()->get( \Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class );
 			if ( ! $tables->check_orders_table_exists() ) {
 				$tables->create_database_tables();
 			}
 		}
-		update_option( 'woocommerce_custom_orders_table_enabled', $hpos );
+		update_option( 'woocommerce_custom_orders_table_enabled', 'sync' === $hpos ? 'yes' : $hpos );
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'sync' === $hpos ? 'yes' : 'no' );
 	}
 
 	/**
@@ -137,6 +145,10 @@ class RecorderTest extends \WP_UnitTestCase {
 		$this->assertSame( $total, $order->get_total() );
 		$this->assertSame( array( '2027-01-22' ), $fired );
 		$this->assertSame( 1, $this->saves );
+		if ( 'sync' === $hpos ) {
+			// In compatibility mode the posts copy of the order's meta must match the HPOS copy.
+			$this->assertSame( '2027-01-22', get_post_meta( $order->get_id(), '_perfmto_ready_by', true ) );
+		}
 	}
 
 	/**

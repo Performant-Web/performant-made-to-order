@@ -1,6 +1,6 @@
 <?php
 /**
- * Activation, upgrade, uninstall and the WooCommerce feature declarations.
+ * Activation, upgrade, uninstall, the WooCommerce feature declarations and the privacy-policy text.
  *
  * @package Performant\MadeToOrder
  */
@@ -35,10 +35,24 @@ final class Lifecycle {
 	const ITEM_META = array( '_perfmto_from_date', '_perfmto_to_date', '_perfmto_days', '_perfmto_source' );
 
 	/**
-	 * Hook the declarations. The action fires only when WooCommerce is active, after plugins_loaded.
+	 * Hook the declarations and the privacy text. before_woocommerce_init fires only when WooCommerce is
+	 * active; the privacy text does not need WooCommerce.
 	 */
 	public static function register(): void {
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
+		add_action( 'admin_init', array( self::class, 'privacy_policy' ) );
+	}
+
+	/**
+	 * Suggest a paragraph for the site's privacy policy under Settings → Privacy (SPEC §13, CORE C13).
+	 * No exporter or eraser: the dates on an order name no one.
+	 */
+	public static function privacy_policy(): void {
+		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+			return;
+		}
+		$text = __( 'When an order is placed, this plugin stores on the order the estimated ready-to-ship dates shown at checkout, the number of working days and where that making time came from. It stores nothing else about shoppers, sets no cookies and sends nothing to other sites.', 'performant-made-to-order-for-woocommerce' );
+		wp_add_privacy_policy_content( 'Performant Made to Order for WooCommerce', wp_kses_post( wpautop( $text, false ) ) );
 	}
 
 	/**

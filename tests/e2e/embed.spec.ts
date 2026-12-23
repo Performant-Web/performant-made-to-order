@@ -15,7 +15,7 @@ test.describe( 'Embed', () => {
 	test.afterAll( () => {
 		testsCli( `wp theme activate ${ original }` );
 		testsCli( `wp eval '$s = get_option( "perfmto_settings", array() ); $s["auto_place"] = true; update_option( "perfmto_settings", $s );'` );
-		testsCli( 'rm -rf wp-content/themes/perfmto-classic' );
+		testsCli( 'rm -rf wp-content/themes/perfmto-classic && wp option delete theme_mods_perfmto-classic || true' );
 		testsCli( 'wp post delete $(wp post list --post_type=wp_template --name=single-product --format=ids) --force || true' );
 		if ( id ) {
 			testsCli( `wp post delete ${ id } --force` );

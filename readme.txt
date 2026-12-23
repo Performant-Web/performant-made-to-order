@@ -46,9 +46,14 @@ Edit the Single Product template and add the Made to Order block where you want 
 
 Not unless you switch it on. Under WooCommerce → Made to Order, tick "Show the estimate on the customer's order and in WooCommerce's order emails". The line then appears under each item on the order page and in WooCommerce's own order emails. The plugin never sends an email itself. On the order screen in the admin, you always see the estimate recorded at checkout.
 
+= What happens to my data when I delete the plugin? =
+
+Deleting the plugin removes its settings, closed dates, category and product making times, and the estimates recorded on orders and order lines. Your private order notes stay, as they are WooCommerce's. To keep everything, tick "Keep data when the plugin is deleted" under WooCommerce → Made to Order first: installing the plugin again then gives the same estimates as before. On a network, each site's own choice applies.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * The orders list shows a "Ready to ship (est.)" column after Status, with "Overdue" in bold for an order still Processing past its date.
 * WooCommerce → Made to Order lists overdue orders (still Processing past their ready-to-ship date), the 20 earliest first, with how many more there are.
+* Deleting the plugin removes its data on each site, in batches, unless that site ticked "Keep data when the plugin is deleted".

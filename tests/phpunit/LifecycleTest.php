@@ -94,4 +94,26 @@ class LifecycleTest extends WP_UnitTestCase {
 		Plugin::boot();
 		$this->assertNotFalse( has_action( 'before_woocommerce_init', array( Lifecycle::class, 'declare_woocommerce_compatibility' ) ) );
 	}
+
+	public function test_privacy_policy_text() {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/misc.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		set_current_screen( 'options-privacy' ); // wp_add_privacy_policy_content() runs in the admin only.
+		remove_all_actions( 'admin_init' ); // Core's update checks would call WordPress.org; hooks are restored after the test.
+		Lifecycle::register();
+
+		do_action( 'admin_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook.
+
+		$ours = array_values(
+			array_filter(
+				\WP_Privacy_Policy_Content::get_suggested_policy_text(),
+				static fn( $entry ) => 'Performant Made to Order for WooCommerce' === $entry['plugin_name']
+			)
+		);
+		$this->assertCount( 1, $ours );
+		$this->assertStringContainsString( 'estimated ready-to-ship dates', $ours[0]['policy_text'] );
+		$this->assertStringContainsString( 'sets no cookies', $ours[0]['policy_text'] );
+	}
 }

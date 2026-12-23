@@ -21,6 +21,10 @@ In the cart and at checkout, each item with a making time shows its estimated re
 
 The estimate shown at checkout is stored on the order, on each line and for the whole order, with one private order note. Nothing is emailed to the customer.
 
+= External services =
+
+This plugin connects to no external service. It makes no request from your site's server to another site, loads nothing from another site in the browser, and sends nothing to us.
+
 == Frequently Asked Questions ==
 
 = How do I ask for help? =
@@ -58,6 +62,7 @@ Deleting the plugin removes its settings, closed dates, category and product mak
 
 = 0.1.0 =
 * In development.
+* Settings → Privacy suggests a paragraph for your privacy policy: the plugin stores estimated dates on orders and nothing else about shoppers. The readme says the plugin uses no external service.
 * The orders list shows a "Ready to ship (est.)" column after Status, with "Overdue" in bold for an order still Processing past its date.
 * WooCommerce → Made to Order lists overdue orders (still Processing past their ready-to-ship date), the 20 earliest first, with how many more there are.
 * Deleting the plugin removes its data on each site, in batches, unless that site ticked "Keep data when the plugin is deleted".

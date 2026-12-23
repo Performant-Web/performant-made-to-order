@@ -27,6 +27,7 @@ final class Plugin {
 			return;
 		}
 		self::$booted = true;
+		wp_cache_add_non_persistent_groups( 'perfmto_request' );
 
 		Lifecycle::register();
 
@@ -50,6 +51,8 @@ final class Plugin {
 			Admin\Screen::register();
 		}
 
+		// Site Health builds its Info tab in the admin and over REST, where is_admin() is not a reliable test.
+		add_filter( 'debug_information', array( Status::class, 'site_health' ) );
 		CategoryRules::register();
 		Cart\ItemData::register();
 		Order\Recorder::register();

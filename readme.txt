@@ -23,6 +23,10 @@ The estimate shown at checkout is stored on the order, on each line and for the 
 
 == Frequently Asked Questions ==
 
+= How do I ask for help? =
+
+Under WooCommerce → Made to Order, copy the text under Copy diagnostics and paste it into your support request. It holds no customer data.
+
 = Where are the settings? =
 
 Under WooCommerce → Made to Order.

@@ -45,11 +45,12 @@ class OrdersColumnTest extends \WP_UnitTestCase {
 		remove_all_filters( 'pre_wp_mail' );
 		update_option( 'timezone_string', '' );
 		delete_option( 'woocommerce_custom_orders_table_enabled' );
+		delete_option( 'woocommerce_custom_orders_table_data_sync_enabled' );
 		parent::tear_down();
 	}
 
 	/**
-	 * Both order stores.
+	 * Both order stores, and HPOS in compatibility mode (both stores in sync).
 	 *
 	 * @return array<string,array<int,string>>
 	 */
@@ -57,17 +58,24 @@ class OrdersColumnTest extends \WP_UnitTestCase {
 		return array(
 			'posts' => array( 'no' ),
 			'hpos'  => array( 'yes' ),
+			'sync'  => array( 'sync' ),
 		);
 	}
 
+	/**
+	 * Switch the order store. 'sync' is HPOS authoritative with WooCommerce's data sync on.
+	 *
+	 * @param string $hpos 'no', 'yes' or 'sync'.
+	 */
 	private function use_store( string $hpos ): void {
-		if ( 'yes' === $hpos ) {
+		if ( 'no' !== $hpos ) {
 			$tables = wc_get_container()->get( \Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class );
 			if ( ! $tables->check_orders_table_exists() ) {
 				$tables->create_database_tables();
 			}
 		}
-		update_option( 'woocommerce_custom_orders_table_enabled', $hpos );
+		update_option( 'woocommerce_custom_orders_table_enabled', 'sync' === $hpos ? 'yes' : $hpos );
+		update_option( 'woocommerce_custom_orders_table_data_sync_enabled', 'sync' === $hpos ? 'yes' : 'no' );
 	}
 
 	private function unhook(): void {

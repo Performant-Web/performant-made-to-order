@@ -9,6 +9,7 @@ test.use( { extraHTTPHeaders: { [ LAB_HEADER ]: '2027-01-13 10:00' } } );
 
 test.describe( 'Recording the estimate at checkout', () => {
 	let product = '';
+	let scanOrder = '';
 	const saved: Record< string, string > = {};
 
 	test.beforeAll( () => {
@@ -23,6 +24,10 @@ test.describe( 'Recording the estimate at checkout', () => {
 	} );
 
 	test.afterAll( () => {
+		testsCli( 'wp option delete perfmto_scan_probe || true' );
+		if ( scanOrder ) {
+			testsCli( `wp wc shop_order delete ${ scanOrder } --force=true --user=1 || true` );
+		}
 		if ( product ) {
 			testsCli( `wp post delete ${ product } --force` );
 		}
@@ -85,5 +90,33 @@ test.describe( 'Recording the estimate at checkout', () => {
 		const notes = testsCli( `wp eval 'foreach ( wc_get_order_notes( array( "order_id" => ${ id } ) ) as $n ) { echo $n->customer_note ? "CUSTOMER " : "", $n->content, "\\n"; }'` );
 		expect( notes.match( /Made to order estimates shown at checkout/g ) ).toHaveLength( 1 );
 		expect( notes ).not.toContain( 'CUSTOMER Made to order' );
+	} );
+
+	// SPEC §12 Must never 7: nothing of ours in the database or cookies holds a visitor's value.
+	test( 'after a block checkout our options, user meta, order meta and cookies hold nothing about the visitor', async ( { page } ) => {
+		const ours = [ '_perfmto_ready_by', '_perfmto_computed_at' ];
+		const items = [ '_perfmto_from_date', '_perfmto_to_date', '_perfmto_days', '_perfmto_source' ];
+		type Scan = { options: string[]; usermeta: string[]; order_meta: string[]; item_meta: string[] };
+		const scan = (): Scan =>
+			JSON.parse(
+				testsCli(
+					'wp eval-file wp-content/plugins/performant-made-to-order-for-woocommerce/tests/e2e/fixtures/visitor-scan.php shopper@example.com "1 Main Street" "M5V 2T6" 4165550100'
+				)
+			);
+
+		// Positive control: the scan finds a visitor value we planted, so an empty result means something.
+		testsCli( 'wp option add perfmto_scan_probe shopper@example.com' );
+		expect( scan().options ).toContain( 'perfmto_scan_probe' );
+		testsCli( 'wp option delete perfmto_scan_probe' );
+
+		scanOrder = await place_order( page, product );
+		const after = scan();
+		expect( after.options ).toEqual( [] );
+		expect( after.usermeta ).toEqual( [] );
+		expect( after.order_meta.filter( ( key ) => ! ours.includes( key ) ) ).toEqual( [] );
+		expect( after.item_meta.filter( ( key ) => ! items.includes( key ) ) ).toEqual( [] );
+
+		const cookies = await page.context().cookies();
+		expect( cookies.filter( ( cookie ) => cookie.name.includes( 'perfmto' ) ) ).toEqual( [] );
 	} );
 } );

@@ -8,6 +8,7 @@
 namespace Performant\MadeToOrder\Admin;
 
 use Performant\MadeToOrder\Calendar;
+use Performant\MadeToOrder\CategoryRules;
 use Performant\MadeToOrder\ClosedDates;
 use Performant\MadeToOrder\Lifecycle;
 use Performant\MadeToOrder\Overdue;
@@ -65,6 +66,7 @@ final class Screen {
 	 * Print the screen.
 	 */
 	public static function render(): void {
+		self::prime_caches();
 		if ( ! current_user_can( self::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'performant-made-to-order-for-woocommerce' ), '', array( 'response' => 403 ) );
 		}
@@ -83,6 +85,21 @@ final class Screen {
 		include __DIR__ . '/views/settings-form.php';
 		$check = self::check_result( $_GET, $now ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only; every value is checked in check_result().
 		include __DIR__ . '/views/check-a-date.php';
+		$diagnostics = Status::diagnostics_text( Status::diagnostics( $now ) );
+		include __DIR__ . '/views/diagnostics.php';
+	}
+
+	/**
+	 * Read our options, and on a network the two site options the screen needs, one query each instead of one per
+	 * option (SPEC §10: 8 queries of ours at most).
+	 */
+	private static function prime_caches(): void {
+		if ( function_exists( 'wp_prime_option_caches' ) ) {
+			wp_prime_option_caches( array( Status::OPTION, ClosedDates::OPTION, CategoryRules::OPTION, Settings::KEEP_OPTION ) );
+		}
+		if ( is_multisite() && function_exists( 'wp_prime_site_option_caches' ) ) {
+			wp_prime_site_option_caches( array( 'site_admins', 'active_sitewide_plugins' ) );
+		}
 	}
 
 	/**

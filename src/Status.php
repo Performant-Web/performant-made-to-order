@@ -7,6 +7,7 @@
 
 namespace Performant\MadeToOrder;
 
+use Automattic\WooCommerce\Utilities\OrderUtil;
 use DateTimeImmutable;
 
 /**
@@ -77,7 +78,7 @@ class Status {
 		if ( self::recent_failure( $now ) ) {
 			return self::line( 'red', __( 'An estimate could not be worked out: no working day within five years. Check Working days and Closed dates.', 'performant-made-to-order-for-woocommerce' ) );
 		}
-		$total = Overdue::find( $now->format( 'Y-m-d' ) )['total'];
+		$total = self::overdue_total( $now );
 		if ( $total > 0 ) {
 			/* translators: %s: the number of overdue orders. */
 			return self::line( 'amber', sprintf( _n( '%s order in Processing is past its estimated ready-to-ship date.', '%s orders in Processing are past their estimated ready-to-ship date.', $total, 'performant-made-to-order-for-woocommerce' ), number_format_i18n( $total ) ) );
@@ -120,6 +121,21 @@ class Status {
 			$text .= ' ' . sprintf( __( 'Store default: %s.', 'performant-made-to-order-for-woocommerce' ), Wording::days( (int) $settings['default_from'], $to ) );
 		}
 		return self::line( 'green', $text );
+	}
+
+	/**
+	 * How many orders are overdue, worked out once per request and shared with the diagnostics.
+	 *
+	 * @param DateTimeImmutable $now The store's moment.
+	 */
+	private static function overdue_total( DateTimeImmutable $now ): int {
+		$key    = 'overdue_' . $now->format( 'Y-m-d' );
+		$cached = wp_cache_get( $key, 'perfmto_request' );
+		if ( false === $cached ) {
+			$cached = Overdue::find( $now->format( 'Y-m-d' ) )['total'];
+			wp_cache_set( $key, $cached, 'perfmto_request' );
+		}
+		return (int) $cached;
 	}
 
 	/**
@@ -181,6 +197,15 @@ class Status {
 	 * @return array{any:bool,products:int,variations:int,categories:int}
 	 */
 	private static function rule_counts(): array {
+		$cached = wp_cache_get( 'rule_counts', 'perfmto_request' );
+		if ( is_array( $cached ) && isset( $cached['any'], $cached['products'], $cached['variations'], $cached['categories'] ) ) {
+			return array(
+				'any'        => (bool) $cached['any'],
+				'products'   => (int) $cached['products'],
+				'variations' => (int) $cached['variations'],
+				'categories' => (int) $cached['categories'],
+			);
+		}
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One grouped count, for our own screen only (SPEC F7).
 		$rows = $wpdb->get_results(
@@ -202,6 +227,7 @@ class Status {
 		$map               = get_option( CategoryRules::OPTION, array() );
 		$out['categories'] = is_array( $map ) ? count( $map ) : 0;
 		$out['any']        = $out['products'] + $out['variations'] + $out['categories'] > 0 || ! empty( Settings::get()['default_from'] );
+		wp_cache_set( 'rule_counts', $out, 'perfmto_request' );
 		return $out;
 	}
 
@@ -223,5 +249,207 @@ class Status {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Our fields for support: one source for the screen and Site Health → Info (SPEC §8 F8, CORE C8). No order numbers,
+	 * names or customer data.
+	 *
+	 * @param DateTimeImmutable $now The store's moment.
+	 * @return array<string,array{label:string,value:string}>
+	 */
+	public static function diagnostics( DateTimeImmutable $now ): array {
+		global $wpdb;
+		$s      = Settings::get();
+		$theme  = wp_get_theme();
+		$server = isset( $_SERVER['SERVER_SOFTWARE'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['SERVER_SOFTWARE'] ) ) : '';
+		$home   = (array) wp_parse_url( home_url() );
+		$header = self::header( $now );
+		$counts = self::rule_counts();
+		$closed = self::closed_summary();
+		$pages  = self::page_contents();
+		$yes    = static fn( $on ): string => $on ? __( 'yes', 'performant-made-to-order-for-woocommerce' ) : __( 'no', 'performant-made-to-order-for-woocommerce' );
+		$none   = __( 'none', 'performant-made-to-order-for-woocommerce' );
+		$rows   = array(
+			'wordpress'    => array( __( 'WordPress version', 'performant-made-to-order-for-woocommerce' ), get_bloginfo( 'version' ) ),
+			'php'          => array( __( 'PHP version', 'performant-made-to-order-for-woocommerce' ), PHP_VERSION ),
+			'database'     => array( __( 'Database server version', 'performant-made-to-order-for-woocommerce' ), (string) $wpdb->db_server_info() ),
+			'web_server'   => array( __( 'Web server', 'performant-made-to-order-for-woocommerce' ), '' !== $server ? $server : __( 'unknown', 'performant-made-to-order-for-woocommerce' ) ),
+			'woocommerce'  => array( __( 'WooCommerce version', 'performant-made-to-order-for-woocommerce' ), defined( 'WC_VERSION' ) ? WC_VERSION : $none ),
+			'plugin'       => array( __( 'Plugin version', 'performant-made-to-order-for-woocommerce' ), defined( 'PERFMTO_VERSION' ) ? PERFMTO_VERSION : '' ),
+			'site'         => array( __( 'Site', 'performant-made-to-order-for-woocommerce' ), ( $home['scheme'] ?? '' ) . '://' . ( $home['host'] ?? '' ) ),
+			'plugins'      => array( __( 'Active plugins', 'performant-made-to-order-for-woocommerce' ), self::active_plugins() ),
+			'theme'        => array( __( 'Theme', 'performant-made-to-order-for-woocommerce' ), trim( $theme->get( 'Name' ) . ' ' . $theme->get( 'Version' ) ) . ' (' . ( wp_is_block_theme() ? 'block' : 'classic' ) . ')' ),
+			'working_days' => array( __( 'Working days', 'performant-made-to-order-for-woocommerce' ), self::weekday_names( (array) $s['weekdays'] ) ),
+			'cutoff'       => array( __( 'Cut-off', 'performant-made-to-order-for-woocommerce' ), '' === (string) $s['cutoff'] ? $none : (string) $s['cutoff'] ),
+			'default'      => array( __( 'Store default', 'performant-made-to-order-for-woocommerce' ), empty( $s['default_from'] ) ? $none : Wording::days( (int) $s['default_from'], ! empty( $s['default_to'] ) ? (int) $s['default_to'] : (int) $s['default_from'] ) ),
+			'product_text' => array( __( 'Product page text', 'performant-made-to-order-for-woocommerce' ), Wording::product_text() ),
+			'cart_label'   => array( __( 'Cart label', 'performant-made-to-order-for-woocommerce' ), Wording::cart_label() ),
+			'auto_place'   => array( __( 'Show on product pages automatically', 'performant-made-to-order-for-woocommerce' ), $yes( $s['auto_place'] ) ),
+			'on_orders'    => array( __( 'Show on orders and emails', 'performant-made-to-order-for-woocommerce' ), $yes( $s['show_on_orders'] ) ),
+			'keep_data'    => array( __( 'Keep data on uninstall', 'performant-made-to-order-for-woocommerce' ), $yes( Settings::keep_data() ) ),
+			'timezone'     => array( __( 'Time zone', 'performant-made-to-order-for-woocommerce' ), wp_timezone_string() ),
+			'closed'       => array( __( 'Closed dates', 'performant-made-to-order-for-woocommerce' ), $closed ),
+			'rules'        => array( __( 'Rules', 'performant-made-to-order-for-woocommerce' ), sprintf( '%d products, %d variations, %d categories', $counts['products'], $counts['variations'], $counts['categories'] ) ),
+			'overdue'      => array( __( 'Overdue orders', 'performant-made-to-order-for-woocommerce' ), (string) self::overdue_total( $now ) ),
+			'hpos'         => array( __( 'HPOS', 'performant-made-to-order-for-woocommerce' ), class_exists( OrderUtil::class ) && OrderUtil::custom_orders_table_usage_is_enabled() ? 'on' : 'off' ),
+			'cart_blocks'  => array( __( 'Cart page uses blocks', 'performant-made-to-order-for-woocommerce' ), $yes( self::page_has_block( $pages, 'cart', 'woocommerce/cart' ) ) ),
+			'checkout'     => array( __( 'Checkout page uses blocks', 'performant-made-to-order-for-woocommerce' ), $yes( self::page_has_block( $pages, 'checkout', 'woocommerce/checkout' ) ) ),
+			'status'       => array( __( 'Status', 'performant-made-to-order-for-woocommerce' ), $header['colour'] . ': ' . $header['text'] ),
+			'events'       => array( __( 'Event log', 'performant-made-to-order-for-woocommerce' ), self::recent_events() ),
+		);
+		$out    = array();
+		foreach ( $rows as $key => $row ) {
+			$out[ $key ] = array(
+				'label' => $row[0],
+				'value' => (string) $row[1],
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * The fields as plain text, "Label: value" per line.
+	 *
+	 * @param array<string,array{label:string,value:string}> $fields From diagnostics().
+	 */
+	public static function diagnostics_text( array $fields ): string {
+		$lines = array();
+		foreach ( $fields as $field ) {
+			$lines[] = $field['label'] . ': ' . str_replace( "\n", "\n  ", $field['value'] );
+		}
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Add our section to Site Health → Info.
+	 *
+	 * @param mixed $info WordPress's debug information.
+	 * @return array<string,mixed>
+	 */
+	public static function site_health( $info ) {
+		$info                             = is_array( $info ) ? $info : array();
+		$info['performant-made-to-order'] = array(
+			'label'  => __( 'Performant Made to Order', 'performant-made-to-order-for-woocommerce' ),
+			'fields' => self::diagnostics( Plugin::now() ),
+		);
+		return $info;
+	}
+
+	/**
+	 * Active plugins by name, with versions.
+	 */
+	private static function active_plugins(): string {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$active = (array) get_option( 'active_plugins', array() );
+		if ( is_multisite() ) {
+			$active = array_merge( $active, array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
+		}
+		$names = array();
+		foreach ( get_plugins() as $file => $data ) {
+			if ( in_array( $file, $active, true ) ) {
+				$names[] = trim( $data['Name'] . ' ' . $data['Version'] );
+			}
+		}
+		sort( $names, SORT_STRING );
+		return implode( ', ', $names );
+	}
+
+	/**
+	 * The ticked weekdays, by name.
+	 *
+	 * @param array<int|string,mixed> $weekdays ISO day number (1 Monday to 7 Sunday) => ticked.
+	 */
+	private static function weekday_names( array $weekdays ): string {
+		global $wp_locale;
+		$names = array();
+		for ( $n = 1; $n <= 7; $n++ ) {
+			if ( ! empty( $weekdays[ $n ] ) ) {
+				$names[] = $wp_locale->get_weekday( $n % 7 );
+			}
+		}
+		return $names ? implode( ', ', $names ) : __( 'none', 'performant-made-to-order-for-woocommerce' );
+	}
+
+	/**
+	 * The number of closed dates, and the first and last by start date.
+	 */
+	private static function closed_summary(): string {
+		$entries = ClosedDates::stored();
+		usort(
+			$entries,
+			static fn( $a, $b ): int => strcmp( (string) ( $a['from'] ?? '' ), (string) ( $b['from'] ?? '' ) )
+		);
+		$show = static function ( $e ): string {
+			$text = (string) ( $e['from'] ?? '' );
+			if ( ! empty( $e['to'] ) ) {
+				$text .= ' to ' . $e['to'];
+			}
+			return ! empty( $e['yearly'] ) ? $text . ' (every year)' : $text;
+		};
+		if ( ! $entries ) {
+			return '0';
+		}
+		return count( $entries ) . '; first ' . $show( $entries[0] ) . '; last ' . $show( $entries[ count( $entries ) - 1 ] );
+	}
+
+	/**
+	 * The content of the cart and checkout pages, in one query.
+	 *
+	 * @return array<int,string> Page id => content.
+	 */
+	private static function page_contents(): array {
+		$ids = array_values( array_filter( array( self::page_id( 'cart' ), self::page_id( 'checkout' ) ) ) );
+		if ( ! $ids ) {
+			return array();
+		}
+		$out = array();
+		foreach ( get_posts(
+			array(
+				'include'     => $ids,
+				'post_type'   => 'any',
+				'post_status' => 'any',
+				'numberposts' => 2,
+			)
+		) as $post ) {
+			$out[ $post->ID ] = (string) $post->post_content;
+		}
+		return $out;
+	}
+
+	/**
+	 * A WooCommerce page's id, 0 when none.
+	 *
+	 * @param string $page cart or checkout.
+	 */
+	private static function page_id( string $page ): int {
+		return function_exists( 'wc_get_page_id' ) ? max( 0, (int) wc_get_page_id( $page ) ) : 0;
+	}
+
+	/**
+	 * Does the cart or checkout page use its block?
+	 *
+	 * @param array<int,string> $pages Page id => content.
+	 * @param string            $page  cart or checkout.
+	 * @param string            $block The block name.
+	 */
+	private static function page_has_block( array $pages, string $page, string $block ): bool {
+		$id = self::page_id( $page );
+		return isset( $pages[ $id ] ) && has_block( $block, $pages[ $id ] );
+	}
+
+	/**
+	 * The newest 20 events, oldest first, one per line.
+	 */
+	private static function recent_events(): string {
+		$events = self::events();
+		usort( $events, static fn( $a, $b ): int => strcmp( (string) ( $a['time'] ?? '' ), (string) ( $b['time'] ?? '' ) ) );
+		$lines = array();
+		foreach ( array_slice( $events, -20 ) as $event ) {
+			$lines[] = trim( ( $event['time'] ?? '' ) . ' ' . ( $event['type'] ?? '' ) . ' ' . ( $event['store_date'] ?? '' ) );
+		}
+		return $lines ? implode( "\n", $lines ) : __( 'none', 'performant-made-to-order-for-woocommerce' );
 	}
 }

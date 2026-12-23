@@ -224,6 +224,9 @@ class ScreenTest extends WP_UnitTestCase {
 		$ours = array_filter( $wpdb->queries, static fn( $q ) => false !== strpos( $q[2], 'Performant\\MadeToOrder' ) && ! preg_match( '/\b(wc_get_orders?|OrderUtil::|CustomOrdersTableController|WC_Order)/', $q[2] ) );
 		$this->assertGreaterThanOrEqual( 1, count( $ours ), 'No query of ours ran: the budget test measured nothing.' );
 		$this->assertLessThanOrEqual( 8, count( $ours ) );
+		$html = $this->html();
+		$this->assertStringContainsString( '<textarea id="perfmto-diagnostics"', $html );
+		$this->assertStringNotContainsString( '<script', $html );
 	}
 
 	/**
@@ -272,7 +275,7 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->overdue_clock();
 		OverdueTest::order( 'processing', '2027-02-01', '2026-12-01 10:00' );
 		OverdueTest::order( 'completed', '2027-01-01', '2026-12-01 10:00' );
-		$this->assertStringNotContainsString( 'Overdue orders', $this->html() );
+		$this->assertStringNotContainsString( '<h2>Overdue orders</h2>', $this->html() );
 	}
 
 	public function test_customer_name_company_or_guest(): void {

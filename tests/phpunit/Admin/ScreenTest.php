@@ -46,6 +46,7 @@ class ScreenTest extends WP_UnitTestCase {
 		remove_all_filters( 'perfmto_now' );
 		remove_all_filters( 'pre_wp_mail' );
 		delete_option( 'woocommerce_custom_orders_table_enabled' );
+		delete_option( 'woocommerce_custom_orders_table_data_sync_enabled' );
 		$_POST = array();
 		$_GET  = array();
 		parent::tear_down();

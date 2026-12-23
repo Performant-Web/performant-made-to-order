@@ -66,4 +66,31 @@ test.describe( 'Cart and checkout item data', () => {
 		expect( html ).toContain( 'Oak table' );
 		expect( html ).not.toContain( LABEL );
 	} );
+
+	test( 'the Mini-Cart block drawer shows the estimate and the front page holds none', async ( { page } ) => {
+		const theme = testsCli( 'wp theme list --status=active --field=name' ).trim();
+		for ( const option of [ 'show_on_front', 'page_on_front' ] ) {
+			saved[ option ] = testsCli( `wp option get ${ option }` ).trim();
+		}
+		try {
+			testsCli( 'wp theme activate twentytwentyfive' );
+			const front = page_with( 'Mini-cart front', '<!-- wp:woocommerce/mini-cart /-->' );
+			testsCli( `wp option update show_on_front page && wp option update page_on_front ${ front }` );
+
+			await page.goto( `/?add-to-cart=${ product }` );
+			const response = await page.goto( '/' );
+
+			// What a page cache would keep is the server's response, not the DOM after scripts ran.
+			const html = await response!.text();
+			expect( html ).not.toMatch( /(class|id)="[^"]*perfmto/ );
+			expect( html ).not.toContain( LABEL );
+
+			await page.locator( '.wc-block-mini-cart__button' ).first().click();
+			const drawer = page.locator( '.wc-block-mini-cart__drawer' );
+			await expect( drawer ).toContainText( LABEL );
+			await expect( drawer ).toContainText( VALUE );
+		} finally {
+			testsCli( `wp theme activate ${ theme }` );
+		}
+	} );
 } );

@@ -147,4 +147,42 @@ class ItemDataTest extends \WP_UnitTestCase {
 		$this->assertCount( 1, Status::events() );
 		$this->assertSame( '2027-01-13', \Performant\MadeToOrder\Settings::get()['last_failure_date'] );
 	}
+
+	/**
+	 * SPEC §8 F4: the classic mini-cart widget shows no estimate and adds no query of ours.
+	 */
+	public function test_mini_cart_widget_adds_no_query() {
+		global $wpdb;
+		// Set here, not left to another test: without it no query is recorded and the count is meaningless.
+		if ( ! defined( 'SAVEQUERIES' ) ) {
+			define( 'SAVEQUERIES', true );
+		}
+		$wpdb->save_queries = true;
+
+		WC()->cart->empty_cart();
+		WC()->cart->add_to_cart( $this->ids['oak_table'] );
+		$this->assertFalse( ItemData::in_context(), 'The mini-cart is not a context where we act.' );
+
+		// Read our settings once before the counted window, as ProductLineTest does.
+		\Performant\MadeToOrder\Settings::get();
+		$wpdb->queries = array();
+
+		ob_start();
+		woocommerce_mini_cart();
+		$html = ob_get_clean();
+
+		// The guard: a render that records nothing would count zero queries and pass any budget.
+		$this->assertNotEmpty( $wpdb->queries, 'Query recording is off: the count measures nothing.' );
+		// Our frames only: this test's own class lives in Performant\MadeToOrder\Tests and is on every stack.
+		$ours = array_filter(
+			$wpdb->queries,
+			fn( $q ) => 1 === preg_match( '/Performant\\\\MadeToOrder\\\\(?!Tests\\\\)/', $q[2] ) && false === strpos( $q[2], 'WC_' )
+		);
+		$this->assertSame( array(), $ours, 'The mini-cart widget ran a query of ours.' );
+
+		$this->assertStringContainsString( 'Oak table', $html );
+		$this->assertStringNotContainsString( 'Estimated ready to ship', $html );
+
+		WC()->cart->empty_cart();
+	}
 }

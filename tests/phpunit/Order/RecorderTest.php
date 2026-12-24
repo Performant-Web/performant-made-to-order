@@ -108,6 +108,28 @@ class RecorderTest extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * What the shop and the shopper see of an order (SPEC §12 Must never 2): status, totals, each line's totals and each product's stock.
+	 *
+	 * @param \WC_Order $order The order.
+	 * @return array<string,mixed>
+	 */
+	private function snapshot( \WC_Order $order ): array {
+		$lines = array();
+		foreach ( $order->get_items() as $item ) {
+			$lines[] = array(
+				'total'    => $item->get_total(),
+				'subtotal' => $item->get_subtotal(),
+				'stock'    => wc_get_product( $item->get_product_id() )->get_stock_quantity(),
+			);
+		}
+		return array(
+			'status' => $order->get_status(),
+			'total'  => $order->get_total(),
+			'lines'  => $lines,
+		);
+	}
+
+	/**
 	 * Runs on both order stores.
 	 *
 	 * @dataProvider stores
@@ -127,8 +149,7 @@ class RecorderTest extends \WP_UnitTestCase {
 		add_action( 'woocommerce_after_order_object_save', fn() => ++$this->saves );
 		$order       = $this->order( array( 'oak_table' => 1 ) );
 		$this->saves = 0;
-		$status      = $order->get_status();
-		$total       = $order->get_total();
+		$before      = $this->snapshot( $order );
 
 		Recorder::record( $order );
 
@@ -141,8 +162,7 @@ class RecorderTest extends \WP_UnitTestCase {
 		$this->assertSame( '2027-01-22', $order->get_meta( '_perfmto_ready_by' ) );
 		$this->assertCount( 1, $this->notes( $order ) );
 		$this->assertFalse( $this->notes( $order )[0]->customer_note );
-		$this->assertSame( $status, $order->get_status() );
-		$this->assertSame( $total, $order->get_total() );
+		$this->assertSame( $before, $this->snapshot( $order ) );
 		$this->assertSame( array( '2027-01-22' ), $fired );
 		$this->assertSame( 1, $this->saves );
 		if ( 'sync' === $hpos ) {
@@ -215,6 +235,23 @@ class RecorderTest extends \WP_UnitTestCase {
 		$notes = $this->notes( $order );
 		$this->assertCount( 2, $notes );
 		$this->assertStringContainsString( 'Mug', $notes[0]->content . $notes[1]->content );
+	}
+
+	/**
+	 * Runs on both order stores. A managed-stock line on backorder: the recorder keeps the stock and changes no line.
+	 *
+	 * @dataProvider stores
+	 * @param string $hpos The HPOS option value.
+	 */
+	public function test_backorder_line_keeps_stock_and_totals( string $hpos ) {
+		$this->use_store( $hpos );
+		$order  = $this->order( array( 'mug' => 3 ) );
+		$before = $this->snapshot( $order );
+
+		Recorder::record( $order );
+
+		$this->assertSame( $before, $this->snapshot( wc_get_order( $order->get_id() ) ) );
+		$this->assertSame( 2, wc_get_product( $this->ids['mug'] )->get_stock_quantity() );
 	}
 
 	/**

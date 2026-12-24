@@ -10,6 +10,8 @@ namespace Performant\MadeToOrder\Tests;
 use Performant\MadeToOrder\Front\Embed;
 use Performant\MadeToOrder\Front\ProductLine;
 
+require_once dirname( __DIR__, 2 ) . '/fixtures/made-to-order/Other_Structured_Data.php';
+
 /**
  * Covers Embed.
  */
@@ -88,5 +90,18 @@ class EmbedTest extends \WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( '', $block->render() );
+	}
+
+	public function test_shortcode_inside_structured_data() {
+		$id  = $this->ids['oak_table'];
+		$oak = wc_get_product( $id );
+		$oak->set_description( '[performant_made_to_order id="' . $id . '"]' );
+		$oak->save();
+		( new \WC_Structured_Data() )->generate_product_data( wc_get_product( $id ) );
+		$this->assertSame( self::SENTENCE, Embed::render_shortcode( array( 'id' => (string) $id ) ) );
+	}
+
+	public function test_other_structured_data_class_is_not_skipped() {
+		$this->assertSame( self::SENTENCE, ( new Other_Structured_Data() )->run( $this->ids['oak_table'] ) );
 	}
 }

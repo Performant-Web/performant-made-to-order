@@ -34,7 +34,7 @@ parameters:
 			message: '#WC_Product|wc_get_product#'
 			path: src/Front/ProductLine.php
 		-
-			message: '#WC_Product|wc_get_product#'
+			message: '#WC_Product|wc_get_product|WC_Structured_Data#'
 			path: src/Front/Embed.php
 		-
 			message: '#WC_Order|wc_get_orders|OrderUtil|unresolvable type#'

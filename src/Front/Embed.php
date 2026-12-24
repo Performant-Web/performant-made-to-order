@@ -74,11 +74,12 @@ class Embed {
 
 	/**
 	 * Whether WooCommerce's JSON-LD is running the shortcode on the description. That text is stripped of tags and
-	 * runs before the page prints, so it must not use up the product's one printing.
+	 * runs before the page prints, so it must not use up the product's one printing. Matches WooCommerce's own class
+	 * only: another plugin's class with a similar name must still get the sentence.
 	 */
 	private static function in_structured_data(): bool {
 		foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 12 ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- bounded, to find the caller.
-			if ( isset( $frame['class'] ) && false !== strpos( $frame['class'], 'Structured_Data' ) ) {
+			if ( isset( $frame['class'] ) && \WC_Structured_Data::class === $frame['class'] ) {
 				return true;
 			}
 		}

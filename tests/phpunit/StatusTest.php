@@ -19,6 +19,20 @@ use WP_UnitTestCase;
  */
 class StatusTest extends WP_UnitTestCase {
 
+	/**
+	 * The theme to switch back to after a block-theme test.
+	 *
+	 * @var string|null
+	 */
+	private $theme_before = null;
+
+	/**
+	 * The get_block_template filter a block-theme test added.
+	 *
+	 * @var callable|null
+	 */
+	private $template_filter = null;
+
 	public function test_old_events_are_dropped_and_the_log_is_capped() {
 		$now    = time();
 		$events = array( array( 'time' => gmdate( 'Y-m-d\TH:i:s\Z', $now - 31 * DAY_IN_SECONDS ) ) );
@@ -60,6 +74,13 @@ class StatusTest extends WP_UnitTestCase {
 		ClosedDates::flush();
 		remove_all_filters( 'perfmto_closed_dates' );
 		delete_option( 'perfmto_category_rules' );
+		remove_all_filters( 'pre_wp_mail' );
+		if ( $this->template_filter ) {
+			remove_filter( 'get_block_template', $this->template_filter );
+		}
+		if ( $this->theme_before ) {
+			switch_theme( $this->theme_before );
+		}
 		parent::tear_down();
 	}
 
@@ -130,6 +151,75 @@ class StatusTest extends WP_UnitTestCase {
 
 		$this->assertSame( 'red', Status::header( $now->modify( '+21 hours' ) )['colour'] );
 		$this->assertNotSame( 'red', Status::header( $now->modify( '+23 hours' ) )['colour'] );
+	}
+
+	private function woocommerce_clock(): void {
+		if ( ! class_exists( 'WC_Order' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+		add_filter( 'pre_wp_mail', '__return_true' );
+	}
+
+	public function test_overdue_line_counts_orders_in_processing() {
+		$this->woocommerce_clock();
+		$now = $this->now();
+		OverdueTest::use_store( 'yes' );
+		OverdueTest::order( 'processing', '2027-01-22', '2027-01-13 10:00' );
+
+		$header = Status::header( $now );
+		$this->assertSame( 'amber', $header['colour'] );
+		$this->assertSame( '1 order in Processing is past its estimated ready-to-ship date.', $header['text'] );
+
+		OverdueTest::order( 'processing', '2027-01-23', '2027-01-13 10:00' );
+		wp_cache_flush(); // The overdue count is cached per request day; a new order must be counted.
+		$this->assertSame( '2 orders in Processing are past their estimated ready-to-ship date.', Status::header( $now )['text'] );
+	}
+
+	public function test_overdue_beats_the_fixed_offset_time_zone() {
+		$this->woocommerce_clock();
+		update_option( 'timezone_string', '' );
+		update_option( 'gmt_offset', -5 );
+		OverdueTest::use_store( 'yes' );
+		OverdueTest::order( 'processing', '2027-01-22', '2027-01-13 10:00' );
+
+		$header = Status::header( new \DateTimeImmutable( '2027-02-01 10:00', wp_timezone() ) );
+		$this->assertSame( 'amber', $header['colour'] );
+		$this->assertSame( '1 order in Processing is past its estimated ready-to-ship date.', $header['text'] );
+	}
+
+	/**
+	 * Switch to a block theme whose Single Product template has the given content.
+	 *
+	 * @param string $content The template's block markup.
+	 */
+	private function use_block_template( string $content ): void {
+		$this->theme_before = $this->theme_before ?? get_stylesheet();
+		switch_theme( 'twentytwentyfive' );
+		if ( $this->template_filter ) {
+			remove_filter( 'get_block_template', $this->template_filter );
+		}
+		$template              = new \WP_Block_Template();
+		$template->content     = $content;
+		$this->template_filter = static fn() => $template;
+		add_filter( 'get_block_template', $this->template_filter );
+	}
+
+	public function test_block_theme_without_either_block_is_amber_with_a_link() {
+		$this->use_block_template( '<!-- wp:post-title /-->' );
+
+		$header = Status::header( $this->now() );
+		$this->assertSame( 'amber', $header['colour'] );
+		$this->assertStringStartsWith( 'Your theme uses blocks, so product pages show no making time', $header['text'] );
+		$this->assertSame( 'Open the Site Editor', $header['label'] );
+		$this->assertStringContainsString( 'site-editor.php?postType=wp_template&postId=twentytwentyfive%2F%2Fsingle-product', $header['link'] );
+	}
+
+	public function test_either_block_clears_the_block_theme_line() {
+		foreach ( array( '<!-- wp:performant/made-to-order /-->', '<!-- wp:woocommerce/legacy-template {"template":"single-product"} /-->' ) as $content ) {
+			$this->use_block_template( $content );
+			$header = Status::header( $this->now() );
+			$this->assertStringStartsWith( 'No making times yet.', $header['text'], $content );
+		}
 	}
 
 	public function test_red_clears_after_a_save() {

@@ -104,6 +104,15 @@ class Status {
 		if ( ! self::has_closed_date( $now ) ) {
 			return self::line( 'amber', __( 'No closed dates in the next 12 months: estimates count every working day, holidays included.', 'performant-made-to-order-for-woocommerce' ) );
 		}
+		return self::line( 'green', self::green_text( $counts ) );
+	}
+
+	/**
+	 * The green line's sentence: the rule counts and, if one is set, the store default.
+	 *
+	 * @param array{any:bool,products:int,variations:int,categories:int} $counts The rule counts.
+	 */
+	private static function green_text( array $counts ): string {
 		$text = sprintf(
 			/* translators: 1: number of products, 2: number of variations, 3: number of categories. */
 			__( 'Making times are set on %1$s, %2$s and %3$s.', 'performant-made-to-order-for-woocommerce' ),
@@ -120,7 +129,7 @@ class Status {
 			/* translators: %s: the store default, such as 5 working days. */
 			$text .= ' ' . sprintf( __( 'Store default: %s.', 'performant-made-to-order-for-woocommerce' ), Wording::days( (int) $settings['default_from'], $to ) );
 		}
-		return self::line( 'green', $text );
+		return $text;
 	}
 
 	/**

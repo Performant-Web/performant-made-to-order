@@ -46,6 +46,7 @@ class DisplayTest extends \WP_UnitTestCase {
 		remove_filter( 'woocommerce_hidden_order_itemmeta', array( Display::class, 'hide_keys' ) );
 		remove_action( 'woocommerce_order_item_meta_end', array( Display::class, 'customer_line' ), 10 );
 		remove_all_filters( 'pre_wp_mail' );
+		set_current_screen( 'front' );
 		WC()->cart->empty_cart();
 		ClosedDates::flush();
 		ItemData::reset();
@@ -73,13 +74,14 @@ class DisplayTest extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The processing email's body.
+	 * An order email's body.
 	 *
 	 * @param \WC_Order $order The order.
 	 * @param bool      $plain Plain text, not HTML.
+	 * @param string    $id    The WooCommerce email's id.
 	 */
-	private function email( \WC_Order $order, bool $plain ): string {
-		$email         = WC()->mailer()->get_emails()['WC_Email_Customer_Processing_Order'];
+	private function email( \WC_Order $order, bool $plain, string $id = 'WC_Email_Customer_Processing_Order' ): string {
+		$email         = WC()->mailer()->get_emails()[ $id ];
 		$email->object = $order;
 		$body          = $plain ? $email->get_content_plain() : $email->get_content_html();
 		// The test site's email template may leave the items table to a later hook; WooCommerce's own item
@@ -139,6 +141,10 @@ class DisplayTest extends \WP_UnitTestCase {
 			$this->assertSame( $without, $with );
 		}
 		$this->assertSame( 0, $mails );
+
+		// Positive control: with the setting on, the same email does carry the line, so the equality above can fail.
+		$this->show( true );
+		$this->assertStringContainsString( self::DATES, $this->email( $order, false ) );
 	}
 
 	public function test_email_with_setting_on_shows_the_line() {
@@ -152,5 +158,54 @@ class DisplayTest extends \WP_UnitTestCase {
 			'/^Estimated ready to ship: ' . preg_quote( self::DATES, '/' ) . '$/mu',
 			html_entity_decode( $this->email( $order, true ) )
 		);
+	}
+
+	/**
+	 * No is_admin() guard (see Display::customer_line()): an email sent during an admin request still carries the line.
+	 */
+	public function test_email_sent_during_an_admin_request_shows_the_line() {
+		$order = $this->order();
+		$this->show( true );
+		set_current_screen( 'woocommerce_page_wc-orders' );
+		$this->assertTrue( is_admin(), 'The control: the request must count as an admin request.' );
+		$this->assertStringContainsString(
+			'Estimated ready to ship: ' . self::DATES,
+			html_entity_decode( $this->email( $order, false ) )
+		);
+	}
+
+	/**
+	 * The owner's "New order" email follows the setting like the customer's: the line while it is on, none while off.
+	 */
+	public function test_new_order_email_follows_the_setting() {
+		$order = $this->order();
+		foreach ( array( false, true ) as $plain ) {
+			$this->show( true );
+			$this->assertStringContainsString(
+				'Estimated ready to ship: ' . self::DATES,
+				html_entity_decode( $this->email( $order, $plain, 'WC_Email_New_Order' ) )
+			);
+			$this->show( false );
+			$this->assertStringNotContainsString(
+				'Estimated ready to ship',
+				$this->email( $order, $plain, 'WC_Email_New_Order' )
+			);
+		}
+	}
+
+	/**
+	 * WooCommerce's admin order views must print our line only through woocommerce_after_order_itemmeta. If a
+	 * WooCommerce update fires woocommerce_order_item_meta_end in one of them, the file name says which.
+	 */
+	public function test_woocommerce_admin_order_views_do_not_fire_the_customer_hook() {
+		$files = glob( WC_ABSPATH . 'includes/admin/meta-boxes/views/*.php' );
+		$this->assertNotEmpty( $files, 'The control: WooCommerce\'s admin order views must be found.' );
+		foreach ( $files as $file ) {
+			$this->assertStringNotContainsString(
+				'woocommerce_order_item_meta_end',
+				(string) file_get_contents( $file ), // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reads a local WooCommerce source file in a test.
+				basename( $file ) . ' fires woocommerce_order_item_meta_end on the admin order screen.'
+			);
+		}
 	}
 }

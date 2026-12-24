@@ -168,6 +168,11 @@ class Display {
 	/**
 	 * Under a line on the customer's order and in WooCommerce's order emails, only while the owner has switched it on.
 	 *
+	 * There is deliberately no is_admin() guard. WooCommerce's admin order views fire woocommerce_after_order_itemmeta
+	 * (admin_line) and not woocommerce_order_item_meta_end, so the order screen shows one line. A guard here would also
+	 * drop the line from emails WooCommerce sends during an admin request, such as an order marked Processing from the
+	 * order screen, which SPEC §8 F6 says must carry it while the setting is on.
+	 *
 	 * @param mixed $item_id    The line's id.
 	 * @param mixed $item       The line.
 	 * @param mixed $order      The order.

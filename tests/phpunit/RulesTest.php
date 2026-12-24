@@ -78,6 +78,12 @@ class RulesTest extends \WP_UnitTestCase {
 		$this->expect( $this->rule( 'mug', 0 ), 10, 10, 'product' );
 	}
 
+	public function test_for_product_page() {
+		// A backorder-only rule is dropped on a product page, where there is no quantity to test stock against.
+		$this->assertNull( Rules::for_product_page( $this->product( 'mug' ) ) );
+		$this->expect( Rules::for_product_page( $this->product( 'oak_table' ) ), 5, 7, 'product' );
+	}
+
 	public function test_store_default() {
 		Settings::set( 'default_from', 4 );
 		Settings::set( 'default_to', 4 );

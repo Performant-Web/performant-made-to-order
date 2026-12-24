@@ -128,25 +128,47 @@ class ProductLineTest extends \WP_UnitTestCase {
 	public function test_query_counts() {
 		$oak     = wc_get_product( $this->ids['oak_table'] );
 		$cushion = wc_get_product( $this->ids['linen_cushion'] );
+		$walnut  = wc_get_product( $this->ids['walnut_shelf'] );
+
 		Settings::set( 'has_category_rules', false );
-		\Performant\MadeToOrder\CategoryRules::reset_cache();
 		$this->assertSame( 0, $this->queries_during( $oak ) );
 
+		// The Oak table has no category, so the rules option is never read: 0 with the flag on too.
 		Settings::set( 'has_category_rules', true );
-		\Performant\MadeToOrder\CategoryRules::reset_cache();
-		$walnut = wc_get_product( $this->ids['walnut_shelf'] );
-		$this->assertLessThanOrEqual( 1, $this->queries_during( $walnut ) );
+		$this->assertSame( 0, $this->queries_during( $oak ) );
+		// Self-check: the Walnut shelf is in a category, so it reads the rules once. A filter that drops our own read fails here.
+		$this->assertSame( 1, $this->queries_during( $walnut ) );
 		$this->assertLessThanOrEqual( 2, $this->queries_during( $cushion ) );
 	}
 
+	/**
+	 * Renders one product from a cold cache and counts the queries of ours.
+	 *
+	 * @param \WC_Product $product The product to render.
+	 * @return int The number of queries with our namespace in their stack, excluding WooCommerce's frames.
+	 */
 	private function queries_during( \WC_Product $product ): int {
 		global $wpdb;
+		// Set here, not left to another test: without it no query is recorded and the count is meaningless.
 		if ( ! defined( 'SAVEQUERIES' ) ) {
-			$this->markTestSkipped( 'SAVEQUERIES is off.' );
+			define( 'SAVEQUERIES', true );
 		}
+		$wpdb->save_queries = true;
+		// The guard: a render that records nothing would count zero queries and pass any budget. A render may
+		// legitimately run no query (the Oak table with the flag off), so prove recording works with a control query.
+		wp_cache_flush();
+		get_option( 'blogname' );
+		$this->assertNotEmpty( $wpdb->queries, 'Query recording is off: the count measures nothing.' );
+
+		\Performant\MadeToOrder\CategoryRules::reset_cache();
+		ProductLine::reset();
+		// Read our settings once before the counted window: that first read after a flush is a query of ours but not the render's.
+		\Performant\MadeToOrder\Settings::get();
 		$wpdb->queries = array();
-		$html          = ProductLine::html( $product );
+
+		$html = ProductLine::html( $product );
 		$this->assertNotSame( '', $html );
+
 		return count(
 			array_filter(
 				$wpdb->queries,

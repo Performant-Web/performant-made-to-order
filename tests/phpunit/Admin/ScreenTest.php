@@ -207,9 +207,20 @@ class ScreenTest extends WP_UnitTestCase {
 	}
 
 	public function test_query_budget(): void {
+		$this->assert_budget();
+		// With no overdue order the header reaches the green line; the budget covers that path too.
+		$this->assertStringContainsString( 'Making times are set on', $this->html() );
+	}
+
+	/**
+	 * Measures the queries of ours for one render, with the header's every line reachable.
+	 */
+	private function assert_budget(): void {
 		// A real site was activated, so the one-time first-open setup (SPEC §11) is not what the budget measures.
 		\Performant\MadeToOrder\Lifecycle::activate();
-		update_option( 'perfmto_closed', array_fill( 0, 100, array( 'from' => '2027-01-01', 'to' => '', 'yearly' => false ) ) );
+		update_option( 'timezone_string', 'America/Toronto' );
+		Settings::set( 'default_from', 5 );
+		update_option( 'perfmto_closed', array_fill( 0, 100, array( 'from' => gmdate( 'Y-m-d', time() + 30 * DAY_IN_SECONDS ), 'to' => '', 'yearly' => false ) ) );
 		global $wpdb;
 		$wpdb->queries = array();
 		if ( ! defined( 'SAVEQUERIES' ) ) {
@@ -300,7 +311,7 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->overdue_clock();
 		OverdueTest::use_store( $hpos );
 		OverdueTest::make_25();
-		$this->test_query_budget();
+		$this->assert_budget();
 	}
 
 	public function test_keep_data_unticked_stores_false(): void {

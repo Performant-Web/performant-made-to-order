@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { wpCli } from '../utils/debug-log';
-import { OUR_SCREEN, setPluginStatus } from '../utils/main-flow';
+import { setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, accessibility (QUALITY §3, SPEC §12 F3, CORE C3): axe-core on our screen, failing on
 // any violation of impact serious or critical. Moderate and minor ones are attached to the test's

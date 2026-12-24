@@ -26,6 +26,9 @@ test.describe( 'Org pain suite: text domain', () => {
 	} );
 
 	test( 'no early text-domain loading of ours in a non-English locale', async ( { browser, page } ) => {
+		if ( ! OUR_SCREEN ) {
+			throw new Error( 'OUR_SCREEN is not set' );
+		}
 		const productUrl = wpCli( `eval 'echo get_permalink( ${ product } );'` ).trim();
 		const cartUrl = wpCli( `eval 'echo wc_get_cart_url();'` ).trim();
 		clearDebugLog();

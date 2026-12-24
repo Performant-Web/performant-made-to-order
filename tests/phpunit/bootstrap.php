@@ -52,3 +52,4 @@ require_once ABSPATH . 'wp-admin/includes/plugin.php';
 
 // The lab's product fixture, read by every test that needs products.
 require_once dirname( __DIR__ ) . '/fixtures/made-to-order/Fixture.php';
+require_once dirname( __DIR__ ) . '/fixtures/made-to-order/LargeFixture.php';

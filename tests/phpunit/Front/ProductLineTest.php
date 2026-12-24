@@ -133,7 +133,7 @@ class ProductLineTest extends \WP_UnitTestCase {
 		Settings::set( 'has_category_rules', false );
 		$this->assertSame( 0, $this->queries_during( $oak ) );
 
-		// The Oak table has no category, so the rules option is never read: 0 with the flag on too.
+		// The Oak table has its own rule (_perfmto_mode own), so Rules::resolve() returns before CategoryRules::rule_for() is called: 0 with the flag on too.
 		Settings::set( 'has_category_rules', true );
 		$this->assertSame( 0, $this->queries_during( $oak ) );
 		// Self-check: the Walnut shelf is in a category, so it reads the rules once. A filter that drops our own read fails here.

@@ -66,4 +66,5 @@ Deleting the plugin removes its settings, closed dates, category and product mak
 * Settings → Privacy suggests a paragraph for your privacy policy: the plugin stores estimated dates on orders and nothing else about shoppers. The readme says the plugin uses no external service.
 * The orders list shows a "Ready to ship (est.)" column after Status, with "Overdue" in bold for an order still Processing past its date.
 * WooCommerce → Made to Order lists overdue orders (still Processing past their ready-to-ship date), the 20 earliest first, with how many more there are.
+* WooCommerce → Made to Order and Tools → Site Health → Info show the plugin's settings and recent events as text to copy into a support request. It holds no customer data.
 * Deleting the plugin removes its data on each site, in batches, unless that site ticked "Keep data when the plugin is deleted".

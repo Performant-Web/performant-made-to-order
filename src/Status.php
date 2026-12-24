@@ -269,6 +269,7 @@ class Status {
 	 */
 	public static function diagnostics( DateTimeImmutable $now ): array {
 		global $wpdb;
+		// The values stay English on purpose: the text is pasted to us for support and must read the same on every site.
 		$s      = Settings::get();
 		$theme  = wp_get_theme();
 		$server = isset( $_SERVER['SERVER_SOFTWARE'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['SERVER_SOFTWARE'] ) ) : '';
@@ -299,7 +300,7 @@ class Status {
 			'keep_data'    => array( __( 'Keep data on uninstall', 'performant-made-to-order-for-woocommerce' ), $yes( Settings::keep_data() ) ),
 			'timezone'     => array( __( 'Time zone', 'performant-made-to-order-for-woocommerce' ), wp_timezone_string() ),
 			'closed'       => array( __( 'Closed dates', 'performant-made-to-order-for-woocommerce' ), $closed ),
-			'rules'        => array( __( 'Rules', 'performant-made-to-order-for-woocommerce' ), sprintf( '%d products, %d variations, %d categories', $counts['products'], $counts['variations'], $counts['categories'] ) ),
+			'rules'        => array( __( 'Rules', 'performant-made-to-order-for-woocommerce' ), self::counted( $counts['products'], 'product', 'products' ) . ', ' . self::counted( $counts['variations'], 'variation', 'variations' ) . ', ' . self::counted( $counts['categories'], 'category', 'categories' ) ),
 			'overdue'      => array( __( 'Overdue orders', 'performant-made-to-order-for-woocommerce' ), (string) self::overdue_total( $now ) ),
 			'hpos'         => array( __( 'HPOS', 'performant-made-to-order-for-woocommerce' ), class_exists( OrderUtil::class ) && OrderUtil::custom_orders_table_usage_is_enabled() ? 'on' : 'off' ),
 			'cart_blocks'  => array( __( 'Cart page uses blocks', 'performant-made-to-order-for-woocommerce' ), $yes( self::page_has_block( $pages, 'cart', 'woocommerce/cart' ) ) ),
@@ -315,6 +316,17 @@ class Status {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * A count with its English noun, singular for one: "1 variation", "3 products".
+	 *
+	 * @param int    $n        The count.
+	 * @param string $singular The noun for one.
+	 * @param string $plural   The noun for any other count.
+	 */
+	private static function counted( int $n, string $singular, string $plural ): string {
+		return $n . ' ' . ( 1 === $n ? $singular : $plural );
 	}
 
 	/**

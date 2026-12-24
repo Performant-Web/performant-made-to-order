@@ -9,7 +9,10 @@ test.use( { extraHTTPHeaders: { [ LAB_HEADER ]: '2027-01-13 10:00' } } );
 
 test.describe( 'Recording the estimate at checkout', () => {
 	let product = '';
-	let scanOrder = '';
+	let lastMug = '';
+	let backorderMug = '';
+	// Every order this spec places, deleted in afterAll so later specs see the store as it was.
+	const orders: string[] = [];
 	const saved: Record< string, string > = {};
 
 	test.beforeAll( () => {
@@ -21,15 +24,23 @@ test.describe( 'Recording the estimate at checkout', () => {
 		testsCli( `wp option update woocommerce_cod_settings '{"enabled":"yes","title":"Cash on delivery","enable_for_virtual":"yes"}' --format=json` );
 		product = testsCli( 'wp wc product create --name="Oak table" --type=simple --regular_price=10 --user=1 --porcelain' ).trim();
 		testsCli( `wp post meta update ${ product } _perfmto_mode own && wp post meta update ${ product } _perfmto_from 5 && wp post meta update ${ product } _perfmto_to 7 && wp post meta update ${ product } _perfmto_when always` );
+		// One in stock, estimate only on backorder: a line of 1 is not on backorder unless stock was already taken.
+		lastMug = testsCli( 'wp wc product create --name="Last mug" --type=simple --regular_price=5 --manage_stock=true --stock_quantity=1 --backorders=notify --user=1 --porcelain' ).trim();
+		testsCli( `wp post meta update ${ lastMug } _perfmto_mode own && wp post meta update ${ lastMug } _perfmto_from 5 && wp post meta update ${ lastMug } _perfmto_to 7 && wp post meta update ${ lastMug } _perfmto_when backorder` );
+		// Positive control: out of stock, so the rule applies on backorder at the hook. Without it, "Last mug" having no estimate could be any failure.
+		backorderMug = testsCli( 'wp wc product create --name="Backorder mug" --type=simple --regular_price=10 --manage_stock=true --stock_quantity=0 --backorders=notify --user=1 --porcelain' ).trim();
+		testsCli( `wp post meta update ${ backorderMug } _perfmto_mode own && wp post meta update ${ backorderMug } _perfmto_from 10 && wp post meta update ${ backorderMug } _perfmto_to 10 && wp post meta update ${ backorderMug } _perfmto_when backorder` );
 	} );
 
 	test.afterAll( () => {
 		testsCli( 'wp option delete perfmto_scan_probe || true' );
-		if ( scanOrder ) {
-			testsCli( `wp wc shop_order delete ${ scanOrder } --force=true --user=1 || true` );
+		for ( const order of orders ) {
+			testsCli( `wp wc shop_order delete ${ order } --force=true --user=1 || true` );
 		}
-		if ( product ) {
-			testsCli( `wp post delete ${ product } --force` );
+		for ( const id of [ product, lastMug, backorderMug ] ) {
+			if ( id ) {
+				testsCli( `wp post delete ${ id } --force || true` );
+			}
 		}
 		for ( const [ option, value ] of Object.entries( saved ) ) {
 			if ( 'woocommerce_cod_settings' === option ) {
@@ -48,8 +59,8 @@ test.describe( 'Recording the estimate at checkout', () => {
 		}
 	};
 
-	const place_order = async ( page: Page, id: string ): Promise< string > => {
-		await page.goto( `/?add-to-cart=${ id }` );
+	const place_order = async ( page: Page, productId: string ): Promise< string > => {
+		await page.goto( `/?add-to-cart=${ productId }` );
 		await page.goto( '/checkout/' );
 		await page.getByLabel( 'Email address' ).fill( 'shopper@example.com' );
 		const country = page.getByLabel( 'Country/Region' );
@@ -68,18 +79,19 @@ test.describe( 'Recording the estimate at checkout', () => {
 		await fill_if_shown( page.getByLabel( 'Phone', { exact: false } ), '4165550100' );
 		await page.getByRole( 'button', { name: 'Place Order' } ).click();
 		await expect( page ).toHaveURL( /order-received/ );
-		return testsCli( 'wp wc shop_order list --user=1 --field=id --per_page=1 --orderby=id --order=desc' ).trim();
+		const id = testsCli( 'wp wc shop_order list --user=1 --field=id --per_page=1 --orderby=id --order=desc' ).trim();
+		orders.push( id );
+		return id;
 	};
 
 	const meta = ( id: string, key: string ): string => testsCli( `wp eval 'echo wc_get_order( ${ id } )->get_meta( "${ key }" );'` ).trim();
 
 	test( 'stock is not yet reduced when the hook fires (SPEC §15 question 2)', async ( { page } ) => {
-		// One in stock, estimate only on backorder: a line of 1 is not on backorder unless stock was already taken.
-		const single = testsCli( 'wp wc product create --name="Last mug" --type=simple --regular_price=5 --manage_stock=true --stock_quantity=1 --backorders=notify --user=1 --porcelain' ).trim();
-		testsCli( `wp post meta update ${ single } _perfmto_mode own && wp post meta update ${ single } _perfmto_from 5 && wp post meta update ${ single } _perfmto_to 7 && wp post meta update ${ single } _perfmto_when backorder` );
-		const id = await place_order( page, single );
+		const id = await place_order( page, lastMug );
 		expect( meta( id, '_perfmto_ready_by' ) ).toBe( '' );
-		testsCli( `wp post delete ${ single } --force` );
+		// The same checkout of an out-of-stock product on backorder gets its estimate: the rule does apply in this run.
+		const controlId = await place_order( page, backorderMug );
+		expect( meta( controlId, '_perfmto_ready_by' ) ).toBe( '2027-01-27' );
 	} );
 
 	test( 'a block checkout stores the line and order estimates and one private note', async ( { page } ) => {
@@ -109,7 +121,7 @@ test.describe( 'Recording the estimate at checkout', () => {
 		expect( scan().options ).toContain( 'perfmto_scan_probe' );
 		testsCli( 'wp option delete perfmto_scan_probe' );
 
-		scanOrder = await place_order( page, product );
+		await place_order( page, product );
 		const after = scan();
 		expect( after.options ).toEqual( [] );
 		expect( after.usermeta ).toEqual( [] );

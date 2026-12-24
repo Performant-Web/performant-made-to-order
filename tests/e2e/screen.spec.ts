@@ -44,3 +44,19 @@ test.describe( 'Settings screen', () => {
 		await expect( page.getByText( 'Thu Jan 14, 2027: working day 1' ) ).toBeVisible();
 	} );
 } );
+
+test.describe( 'Settings screen at 390 px', () => {
+	test( 'each closed-date input shows its own label and the page does not scroll sideways', async ( { page } ) => {
+		await page.setViewportSize( { width: 390, height: 800 } );
+		await page.goto( OUR_SCREEN ?? '' );
+		const row = page.locator( '.perfmto-closed-table tbody tr' ).first();
+		for ( const label of [ 'From', 'To (optional)', 'Every year', 'Remove' ] ) {
+			const cell = row.locator( `td[data-label="${ label }"]` );
+			await expect( cell ).toBeVisible();
+			const text = await cell.evaluate( ( el ) => getComputedStyle( el, '::before' ).content );
+			expect( text ).toContain( label );
+		}
+		const overflow = await page.evaluate( () => document.documentElement.scrollWidth > window.innerWidth );
+		expect( overflow ).toBe( false );
+	} );
+} );

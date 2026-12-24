@@ -114,7 +114,16 @@ $perfmto_cart = '' === (string) $perfmto_s['cart_label'] ? Wording::default_cart
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Closed dates', 'performant-made-to-order-for-woocommerce' ); ?></th>
 				<td>
-					<table>
+					<style>
+						@media screen and (max-width: 782px) {
+							.perfmto-closed-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+							.perfmto-closed-table, .perfmto-closed-table tbody, .perfmto-closed-table tr, .perfmto-closed-table td { display: block; box-sizing: border-box; max-width: 100%; }
+							.perfmto-closed-table td[data-label]::before { content: attr(data-label); display: block; font-weight: 600; margin-bottom: 2px; }
+							.perfmto-closed-table td[data-label] { padding: 4px 0; }
+							.perfmto-closed-table tr { margin-bottom: 12px; }
+						}
+						</style>
+						<table class="perfmto-closed-table">
 						<thead><tr>
 							<th scope="col"><?php esc_html_e( 'From', 'performant-made-to-order-for-woocommerce' ); ?></th>
 							<th scope="col"><?php esc_html_e( 'To (optional)', 'performant-made-to-order-for-woocommerce' ); ?></th>
@@ -124,10 +133,10 @@ $perfmto_cart = '' === (string) $perfmto_s['cart_label'] ? Wording::default_cart
 						<tbody>
 						<?php foreach ( $perfmto_rows as $perfmto_n => $perfmto_row ) : ?>
 							<tr>
-								<td><input type="date" name="perfmto[closed][<?php echo (int) $perfmto_n; ?>][from]" value="<?php echo esc_attr( $perfmto_row['from'] ); ?>" aria-label="<?php esc_attr_e( 'From', 'performant-made-to-order-for-woocommerce' ); ?>"<?php echo $perfmto_row['error'] ? ' aria-describedby="perfmto-closed-error-' . (int) $perfmto_n . '"' : ''; // phpcs:ignore WordPress.Security.EscapeOutput ?>></td>
-								<td><input type="date" name="perfmto[closed][<?php echo (int) $perfmto_n; ?>][to]" value="<?php echo esc_attr( $perfmto_row['to'] ); ?>" aria-label="<?php esc_attr_e( 'To (optional)', 'performant-made-to-order-for-woocommerce' ); ?>"></td>
-								<td><input type="checkbox" name="perfmto[closed][<?php echo (int) $perfmto_n; ?>][yearly]" value="1" <?php checked( ! empty( $perfmto_row['yearly'] ) ); ?> aria-label="<?php esc_attr_e( 'Every year', 'performant-made-to-order-for-woocommerce' ); ?>"></td>
-								<td><input type="checkbox" name="perfmto[closed][<?php echo (int) $perfmto_n; ?>][remove]" value="1" aria-label="<?php esc_attr_e( 'Remove', 'performant-made-to-order-for-woocommerce' ); ?>"></td>
+								<td data-label="<?php esc_attr_e( 'From', 'performant-made-to-order-for-woocommerce' ); ?>"><input type="date" name="perfmto[closed][<?php echo (int) $perfmto_n; ?>][from]" value="<?php echo esc_attr( $perfmto_row['from'] ); ?>" aria-label="<?php esc_attr_e( 'From', 'performant-made-to-order-for-woocommerce' ); ?>"<?php echo $perfmto_row['error'] ? ' aria-describedby="perfmto-closed-error-' . (int) $perfmto_n . '"' : ''; // phpcs:ignore WordPress.Security.EscapeOutput ?>></td>
+								<td data-label="<?php esc_attr_e( 'To (optional)', 'performant-made-to-order-for-woocommerce' ); ?>"><input type="date" name="perfmto[closed][<?php echo (int) $perfmto_n; ?>][to]" value="<?php echo esc_attr( $perfmto_row['to'] ); ?>" aria-label="<?php esc_attr_e( 'To (optional)', 'performant-made-to-order-for-woocommerce' ); ?>"></td>
+								<td data-label="<?php esc_attr_e( 'Every year', 'performant-made-to-order-for-woocommerce' ); ?>"><input type="checkbox" name="perfmto[closed][<?php echo (int) $perfmto_n; ?>][yearly]" value="1" <?php checked( ! empty( $perfmto_row['yearly'] ) ); ?> aria-label="<?php esc_attr_e( 'Every year', 'performant-made-to-order-for-woocommerce' ); ?>"></td>
+								<td data-label="<?php esc_attr_e( 'Remove', 'performant-made-to-order-for-woocommerce' ); ?>"><input type="checkbox" name="perfmto[closed][<?php echo (int) $perfmto_n; ?>][remove]" value="1" aria-label="<?php esc_attr_e( 'Remove', 'performant-made-to-order-for-woocommerce' ); ?>"></td>
 							</tr>
 							<?php if ( $perfmto_row['error'] ) : ?>
 								<tr><td colspan="4"><p class="description perfmto-error" id="perfmto-closed-error-<?php echo (int) $perfmto_n; ?>" role="alert"><?php echo esc_html( $perfmto_row['error'] ); ?></p></td></tr>

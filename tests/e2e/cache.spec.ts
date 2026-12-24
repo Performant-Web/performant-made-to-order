@@ -65,6 +65,10 @@ test.describe( 'Page cache', () => {
 	const at = ( moment: string ) => ( { [ LAB_HEADER ]: moment } );
 
 	test( 'no fixture product page holds a date', async ( { page } ) => {
+		// Control: the regex must catch a date the store prints in its own format. If the format and the regex drift apart, this fails.
+		const printed = testsCli( "wp eval 'echo date_i18n( get_option( \"date_format\" ), strtotime( \"2027-01-20\" ) );'" ).trim();
+		expect( printed ).toMatch( LONG_DATE );
+
 		await page.setExtraHTTPHeaders( at( '2027-01-13 10:00' ) );
 		for ( const [ key, name ] of Object.entries( PRODUCTS ) ) {
 			await page.goto( paths[ key ] );

@@ -24,7 +24,7 @@ class MustNeverTest extends WP_UnitTestCase {
 	}
 
 	public function test_every_source_directory_was_scanned() {
-		// A directory with no file read would hide calls in it: the guard that the scan reached every folder.
+		// A directory with no file read would hide calls in it: the guard that the scan reached every folder. A src/ folder holding only sub-folders has no file of its own, so it is reported here too.
 		$root    = dirname( __DIR__, 2 ) . '/src';
 		$scanned = array_unique( array_map( 'dirname', $this->plugin_files() ) );
 		$dirs    = array( $root );
@@ -39,9 +39,10 @@ class MustNeverTest extends WP_UnitTestCase {
 	}
 
 	public function test_scanner_catches_a_call() {
-		$code  = "<?php\n\$order->set_status( 'completed' );\nwp_mail( 'a', 'b', 'c' );\n";
+		// PHP 8 reads \wp_mail( and Foo\set_price( as single name tokens, not T_STRING: they must still be caught.
+		$code  = "<?php\n\$order->set_status( 'completed' );\nwp_mail( 'a', 'b', 'c' );\n\\wp_mail( 'a' );\nFoo\\set_price( 1 );\n";
 		$found = $this->forbidden_calls( $code, 'inline' );
-		$this->assertSame( array( 'inline:2 set_status', 'inline:3 wp_mail' ), $found );
+		$this->assertSame( array( 'inline:2 set_status', 'inline:3 wp_mail', 'inline:4 wp_mail', 'inline:5 set_price' ), $found );
 	}
 
 	public function test_scanner_ignores_comments_and_strings() {
@@ -94,10 +95,33 @@ class MustNeverTest extends WP_UnitTestCase {
 		$found  = array();
 		foreach ( array_keys( $tokens ) as $i ) {
 			if ( $this->is_forbidden_call( $tokens, $i ) ) {
-				$found[] = sprintf( '%s:%d %s', $file, $tokens[ $i ][2], strtolower( $tokens[ $i ][1] ) );
+				$found[] = sprintf( '%s:%d %s', $file, $tokens[ $i ][2], $this->called_name( $tokens[ $i ] ) );
 			}
 		}
 		return $found;
+	}
+
+	/**
+	 * The lower-case function name a name token calls, without any namespace; null for any other token.
+	 *
+	 * PHP 8 tokenizes \wp_mail and Foo\set_price as one name token each, so the last segment is compared.
+	 *
+	 * @param array $token One token from token_get_all().
+	 * @return string|null
+	 */
+	private function called_name( array $token ): ?string {
+		// The constants exist from PHP 8.0; the defined() check keeps this file loadable on an older PHP.
+		$name_types = array( T_STRING );
+		foreach ( array( 'T_NAME_QUALIFIED', 'T_NAME_FULLY_QUALIFIED' ) as $constant ) {
+			if ( defined( $constant ) ) {
+				$name_types[] = constant( $constant );
+			}
+		}
+		if ( ! in_array( $token[0], $name_types, true ) ) {
+			return null;
+		}
+		$segments = explode( '\\', $token[1] );
+		return strtolower( end( $segments ) );
 	}
 
 	/**
@@ -108,7 +132,11 @@ class MustNeverTest extends WP_UnitTestCase {
 	 * @return bool
 	 */
 	private function is_forbidden_call( array $tokens, int $i ): bool {
-		if ( ! is_array( $tokens[ $i ] ) || T_STRING !== $tokens[ $i ][0] || ! in_array( strtolower( $tokens[ $i ][1] ), self::FORBIDDEN, true ) ) {
+		if ( ! is_array( $tokens[ $i ] ) ) {
+			return false;
+		}
+		$name = $this->called_name( $tokens[ $i ] );
+		if ( null === $name || ! in_array( $name, self::FORBIDDEN, true ) ) {
 			return false;
 		}
 		$count = count( $tokens );

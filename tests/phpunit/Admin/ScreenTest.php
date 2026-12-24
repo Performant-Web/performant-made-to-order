@@ -207,6 +207,7 @@ class ScreenTest extends WP_UnitTestCase {
 	}
 
 	public function test_query_budget(): void {
+		$this->fix_clock();
 		$this->assert_budget();
 		// With no overdue order the header reaches the green line; the budget covers that path too.
 		$this->assertStringContainsString( 'Making times are set on', $this->html() );
@@ -220,7 +221,8 @@ class ScreenTest extends WP_UnitTestCase {
 		\Performant\MadeToOrder\Lifecycle::activate();
 		update_option( 'timezone_string', 'America/Toronto' );
 		Settings::set( 'default_from', 5 );
-		update_option( 'perfmto_closed', array_fill( 0, 100, array( 'from' => gmdate( 'Y-m-d', time() + 30 * DAY_IN_SECONDS ), 'to' => '', 'yearly' => false ) ) );
+		// 30 days after the fixed clock, so SPEC F7's 365-day look-ahead always finds it.
+		update_option( 'perfmto_closed', array_fill( 0, 100, array( 'from' => '2027-03-03', 'to' => '', 'yearly' => false ) ) );
 		global $wpdb;
 		$wpdb->queries = array();
 		if ( ! defined( 'SAVEQUERIES' ) ) {
@@ -249,6 +251,13 @@ class ScreenTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'WooCommerce is not active.' );
 		}
 		add_filter( 'pre_wp_mail', '__return_true' );
+		$this->fix_clock();
+	}
+
+	/**
+	 * Fixes the screen's "now" so no test reads the real clock.
+	 */
+	private function fix_clock(): void {
 		add_filter( 'perfmto_now', static fn() => new \DateTimeImmutable( '2027-02-01 10:00', wp_timezone() ) );
 	}
 
@@ -312,6 +321,8 @@ class ScreenTest extends WP_UnitTestCase {
 		OverdueTest::use_store( $hpos );
 		OverdueTest::make_25();
 		$this->assert_budget();
+		// The header must take the overdue line, not the green one, or this test measures a different path.
+		$this->assertStringContainsString( '25 orders in Processing are past their estimated ready-to-ship date.', $this->html() );
 	}
 
 	public function test_keep_data_unticked_stores_false(): void {

@@ -105,6 +105,20 @@ export function wpCli( command: string ): string {
 }
 
 /**
+ * The site's language for the text-domain check (tests/e2e/org/textdomain.spec.ts). WordPress accepts a
+ * site language only if core has a translation file for it, so the test-only German fixture stands in
+ * for core's file, and for ours, and both are removed again for `en_US`.
+ */
+export function siteLanguage( locale: 'de_DE' | 'en_US' ): void {
+	const fixture = 'wp-content/plugins/performant-made-to-order-for-woocommerce/tests/e2e/fixtures/performant-made-to-order-for-woocommerce-de_DE.l10n.php';
+	testsCli(
+		locale === 'de_DE'
+			? `mkdir -p wp-content/languages/plugins && cp ${ fixture } wp-content/languages/plugins/ && cp ${ fixture } wp-content/languages/de_DE.l10n.php && wp option update WPLANG de_DE`
+			: "wp option update WPLANG '' && rm -f wp-content/languages/plugins/performant-made-to-order-for-woocommerce-de_DE.l10n.php wp-content/languages/de_DE.l10n.php"
+	);
+}
+
+/**
  * Test-only security probe (tests/e2e/fixtures/security-probe.php, #42): `on` copies it into the tests
  * site's mu-plugins, `off` removes it.
  */

@@ -14,6 +14,7 @@ use Performant\MadeToOrder\Plugin;
 use Performant\MadeToOrder\Rules;
 use Performant\MadeToOrder\Settings;
 use Performant\MadeToOrder\Status;
+use Performant\MadeToOrder\TermRules;
 use Performant\MadeToOrder\Wording;
 use WC_Product;
 
@@ -37,6 +38,13 @@ class ItemData {
 	private static $matcher = null;
 
 	/**
+	 * Whether this request's cart terms were read together already.
+	 *
+	 * @var bool
+	 */
+	private static bool $primed = false;
+
+	/**
 	 * Hook the entry.
 	 */
 	public static function register(): void {
@@ -49,6 +57,7 @@ class ItemData {
 	public static function reset(): void {
 		self::$now     = null;
 		self::$matcher = null;
+		self::$primed  = false;
 	}
 
 	/**
@@ -62,6 +71,7 @@ class ItemData {
 		if ( ! is_array( $item_data ) || ! is_array( $cart_item ) || ! ( $cart_item['data'] ?? null ) instanceof WC_Product || ! self::in_context() ) {
 			return $item_data;
 		}
+		self::prime_terms();
 		self::$now ??= Plugin::now();
 		$estimate    = self::estimate( $cart_item['data'], (int) ( $cart_item['quantity'] ?? 1 ), self::$now, true );
 		if ( null === $estimate ) {
@@ -76,6 +86,25 @@ class ItemData {
 			'raw_key' => 'perfmto_estimate',
 		);
 		return $item_data;
+	}
+
+	/**
+	 * Read the terms of every cart product in one go (F9), once per request.
+	 */
+	private static function prime_terms(): void {
+		if ( self::$primed ) {
+			return;
+		}
+		self::$primed = true;
+		$cart         = function_exists( 'WC' ) && WC()->cart ? WC()->cart->get_cart() : array();
+		$ids          = array();
+		foreach ( $cart as $item ) {
+			$product = is_array( $item ) ? ( $item['data'] ?? null ) : null;
+			if ( $product instanceof WC_Product ) {
+				$ids[] = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+			}
+		}
+		TermRules::prime( $ids );
 	}
 
 	/**

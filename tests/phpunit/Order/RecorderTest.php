@@ -212,6 +212,32 @@ class RecorderTest extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * A tag's rule is recorded with its source.
+	 *
+	 * @dataProvider stores
+	 * @param string $hpos The HPOS option value.
+	 */
+	public function test_tag_rule_source_is_recorded( string $hpos ) {
+		$this->use_store( $hpos );
+		$tag = $this->ids['handmade'];
+		wp_set_object_terms( $this->ids['gift_card'], array( $tag ), 'product_tag' );
+		$map                 = get_option( 'perfmto_category_rules' );
+		$map[ "tag:{$tag}" ] = array(
+			'from' => 6,
+			'to'   => 6,
+			'when' => 'always',
+		);
+		\Performant\MadeToOrder\CategoryRules::write( $map );
+
+		$order = $this->order( array( 'gift_card' => 1 ) );
+		Recorder::record( $order );
+		$order = wc_get_order( $order->get_id() );
+		foreach ( $order->get_items() as $item ) {
+			$this->assertSame( 'tag:' . $tag, $item->get_meta( '_perfmto_source' ) );
+		}
+	}
+
+	/**
 	 * Runs on both order stores.
 	 *
 	 * @dataProvider stores

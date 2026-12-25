@@ -178,7 +178,9 @@ $perfmto_cart = '' === (string) $perfmto_s['cart_label'] ? Wording::default_cart
 				<th scope="row"><?php esc_html_e( 'Options', 'performant-made-to-order-for-woocommerce' ); ?></th>
 				<td>
 					<label><input type="checkbox" name="perfmto[auto_place]" value="1" <?php checked( ! empty( $perfmto_s['auto_place'] ) ); ?>> <?php esc_html_e( 'Show on product pages automatically', 'performant-made-to-order-for-woocommerce' ); ?></label><br>
+					<label><input type="checkbox" name="perfmto[auto_place_archive]" value="1" <?php checked( ! empty( $perfmto_s['auto_place_archive'] ) ); ?>> <?php esc_html_e( 'Show on shop and category pages', 'performant-made-to-order-for-woocommerce' ); ?></label><br>
 					<label><input type="checkbox" name="perfmto[show_on_orders]" value="1" <?php checked( ! empty( $perfmto_s['show_on_orders'] ) ); ?>> <?php esc_html_e( "Show the estimate on the customer's order and in WooCommerce's order emails", 'performant-made-to-order-for-woocommerce' ); ?></label><br>
+					<label><input type="checkbox" name="perfmto[show_order_line]" value="1" <?php checked( ! empty( $perfmto_s['show_order_line'] ) ); ?>> <?php esc_html_e( 'Show one date for the whole order in the cart and checkout', 'performant-made-to-order-for-woocommerce' ); ?></label><br>
 					<label><input type="checkbox" name="perfmto[keep_data]" value="1" <?php checked( Settings::keep_data() ); ?>> <?php esc_html_e( 'Keep data when the plugin is deleted', 'performant-made-to-order-for-woocommerce' ); ?></label>
 				</td>
 			</tr>

@@ -13,7 +13,7 @@ namespace Performant\MadeToOrder;
  */
 final class Lifecycle {
 
-	const DB_VERSION        = 1;
+	const DB_VERSION        = 2;
 	const DB_VERSION_OPTION = 'perfmto_db_version';
 
 	/** Rows per query on uninstall (SPEC §14). */
@@ -81,11 +81,15 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Steps from an older database version. v0.1 is the first version, so there are none yet.
+	 * Steps from an older database version. 1 to 2 (v0.2) adds the two switches where missing, off; nothing
+	 * else changes. ensure() already adds missing keys, so this step only makes that explicit for the upgrade.
 	 *
 	 * @param int $from The stored version.
 	 */
-	public static function migrate( int $from ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- No steps yet.
+	public static function migrate( int $from ): void {
+		if ( $from < 2 ) {
+			self::ensure_settings();
+		}
 	}
 
 	/**

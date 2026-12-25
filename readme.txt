@@ -60,6 +60,10 @@ Deleting the plugin removes its settings, closed dates, category and product mak
 
 == Changelog ==
 
+= 0.2.0 =
+* In development.
+* Settings → "Show on shop and category pages" and "Show one date for the whole order in the cart and checkout", both off by default. Upgrading from 0.1 keeps every setting as it was.
+
 = 0.1.0 =
 * In development.
 * A variation's "Made to order" fields show whether or not the variation manages stock (they were hidden unless "Manage stock?" was ticked).

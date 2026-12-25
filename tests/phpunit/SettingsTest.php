@@ -31,11 +31,24 @@ class SettingsTest extends WP_UnitTestCase {
 	}
 
 	public function test_v02_switches_save_true_when_ticked_and_false_when_not() {
-		$base     = array( 'weekdays' => array( 1 => '1' ) );
-		$ticked   = Settings::check( $base + array( 'auto_place_archive' => '1', 'show_order_line' => '1' ), Settings::defaults() );
+		$base   = array( 'weekdays' => array( 1 => '1' ) );
+		$ticked = Settings::check(
+			$base + array(
+				'auto_place_archive' => '1',
+				'show_order_line'    => '1',
+			),
+			Settings::defaults()
+		);
 		$this->assertTrue( $ticked['values']['auto_place_archive'] );
 		$this->assertTrue( $ticked['values']['show_order_line'] );
-		$current  = array_merge( Settings::defaults(), array( 'auto_place_archive' => true, 'show_order_line' => true ) );
+
+		$current  = array_merge(
+			Settings::defaults(),
+			array(
+				'auto_place_archive' => true,
+				'show_order_line'    => true,
+			)
+		);
 		$unticked = Settings::check( $base, $current );
 		$this->assertFalse( $unticked['values']['auto_place_archive'] );
 		$this->assertFalse( $unticked['values']['show_order_line'] );

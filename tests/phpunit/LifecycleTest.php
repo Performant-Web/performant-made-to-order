@@ -118,7 +118,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertFalse( $after['show_order_line'] );
 		$this->assertSame( '2', get_option( 'perfmto_db_version' ) );
 		unset( $after['auto_place_archive'], $after['show_order_line'] );
-		$this->assertSame( serialize( $v01 ), serialize( $after ) );
+		$this->assertSame( $v01, $after );
 	}
 
 	public function test_v01_upgrade_run_twice_changes_nothing() {

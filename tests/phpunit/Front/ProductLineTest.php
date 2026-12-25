@@ -22,6 +22,13 @@ class ProductLineTest extends \WP_UnitTestCase {
 	 */
 	private $ids = array();
 
+	/**
+	 * The theme active before a test switched to a block theme.
+	 *
+	 * @var string|null
+	 */
+	private $theme_before = null;
+
 	public function set_up() {
 		parent::set_up();
 		if ( ! class_exists( 'WC_Product_Simple' ) ) {
@@ -33,8 +40,27 @@ class ProductLineTest extends \WP_UnitTestCase {
 
 	public function tear_down() {
 		remove_all_actions( 'woocommerce_single_product_summary' );
+		unset( $GLOBALS['_wp_current_template_content'], $GLOBALS['product'] );
+		if ( isset( $this->theme_before ) ) {
+			switch_theme( $this->theme_before );
+		}
 		ProductLine::reset();
 		parent::tear_down();
+	}
+
+	/**
+	 * Theme a block theme and render a block template, as WordPress does while it prints a block template.
+	 *
+	 * @param string $content The template's block markup.
+	 */
+	private function render_inside_block_template( string $content ): string {
+		$this->theme_before = $this->theme_before ?? get_stylesheet();
+		switch_theme( 'twentytwentyfive' );
+		$GLOBALS['_wp_current_template_content'] = $content;
+		$GLOBALS['product']                      = wc_get_product( $this->ids['oak_table'] );
+		ob_start();
+		ProductLine::render_auto();
+		return ob_get_clean();
 	}
 
 	private function html( string $key ): string {
@@ -123,6 +149,28 @@ class ProductLineTest extends \WP_UnitTestCase {
 		Settings::set( 'auto_place', false );
 		ProductLine::register();
 		$this->assertFalse( has_action( 'woocommerce_single_product_summary', array( ProductLine::class, 'render_auto' ) ) );
+	}
+
+	public function test_automatic_placement_prints_nothing_in_a_blockified_template_without_the_classic_block() {
+		$this->assertSame( '', $this->render_inside_block_template( '<!-- wp:post-title /-->' ) );
+	}
+
+	public function test_automatic_placement_prints_in_the_classic_single_product_block() {
+		$html = $this->render_inside_block_template( '<!-- wp:woocommerce/legacy-template {"template":"single-product"} /-->' );
+		$this->assertSame( $this->line( 'Usually ready to ship in 5–7 working days.' ), $html );
+	}
+
+	public function test_skipped_placement_does_not_mark_the_product_printed() {
+		$this->render_inside_block_template( '<!-- wp:post-title /-->' );
+		$this->assertSame( $this->line( 'Usually ready to ship in 5–7 working days.' ), ProductLine::print_once( wc_get_product( $this->ids['oak_table'] ) ) );
+	}
+
+	public function test_classic_theme_automatic_placement_prints() {
+		unset( $GLOBALS['_wp_current_template_content'] );
+		$GLOBALS['product'] = wc_get_product( $this->ids['oak_table'] );
+		ob_start();
+		ProductLine::render_auto();
+		$this->assertSame( $this->line( 'Usually ready to ship in 5–7 working days.' ), ob_get_clean() );
 	}
 
 	public function test_query_counts() {

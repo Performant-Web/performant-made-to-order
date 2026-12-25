@@ -37,11 +37,32 @@ class ProductLine {
 	 * Echo the sentence for the current product, once.
 	 */
 	public static function render_auto(): void {
+		// On a block template the owner places the block; WooCommerce still fires the action there (#113).
+		if ( self::in_blockified_template() ) {
+			return;
+		}
 		global $product;
 		$current = $product instanceof WC_Product ? $product : wc_get_product( get_the_ID() );
 		if ( $current instanceof WC_Product ) {
 			echo self::print_once( $current ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html() escapes the text.
 		}
+	}
+
+	/**
+	 * Is a block theme rendering a block template that lacks the classic single-product block?
+	 *
+	 * WordPress sets the template's markup in a global while it renders a block template; the
+	 * classic block (woocommerce/legacy-template) is the only way the classic template gets in.
+	 */
+	private static function in_blockified_template(): bool {
+		if ( ! function_exists( 'wp_is_block_theme' ) || ! wp_is_block_theme() ) {
+			return false;
+		}
+		$content = $GLOBALS['_wp_current_template_content'] ?? null;
+		if ( ! is_string( $content ) || '' === $content ) {
+			return false;
+		}
+		return ! has_block( 'woocommerce/legacy-template', $content );
 	}
 
 	/**

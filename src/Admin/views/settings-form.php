@@ -122,8 +122,8 @@ $perfmto_cart = '' === (string) $perfmto_s['cart_label'] ? Wording::default_cart
 							.perfmto-closed-table td[data-label] { padding: 4px 0; }
 							.perfmto-closed-table tr { margin-bottom: 12px; }
 						}
-						</style>
-						<table class="perfmto-closed-table">
+					</style>
+					<table class="perfmto-closed-table">
 						<thead><tr>
 							<th scope="col"><?php esc_html_e( 'From', 'performant-made-to-order-for-woocommerce' ); ?></th>
 							<th scope="col"><?php esc_html_e( 'To (optional)', 'performant-made-to-order-for-woocommerce' ); ?></th>

@@ -7,7 +7,7 @@
 | Slug | `performant-made-to-order-for-woocommerce` (free on WordPress.org when the research checked it, figures of 2026-12-06; recheck before submission). The repository is `performant-made-to-order` |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-19 |
+| Last updated | 2026-12-25 (v0.2 added) |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-made-to-order.md` (figures of 2026-12-06), rechecked in §4 and §16 |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -83,6 +83,16 @@ Figures from the pages as read on the dates in §16.
 | *Premium:* several skipped dates picked at once | free: closed dates and ranges | F2 |
 | *Premium:* extra timeline for an extra day | not doing: the cut-off covers the common case | — |
 
+**Parity, v0.2.** The rows above marked "later", written as features (the comparison is the same page read of 2026-12-19).
+
+| Their free version | Ours | Where |
+| --- | --- | --- |
+| Rules by tag, attribute, shipping class | **v0.2**: tags, shipping classes and global attributes (a term of one of them can carry a making time) | F9 |
+| Rules by brand, collection, visibility | not in v0.2: the meaning of each is not yet settled | §15 question 9 |
+| A general (whole order) date in the cart | **v0.2**: one line in the cart and checkout, the latest of the items' dates, shown only when the owner switches it on | F10 |
+| Positions on archive pages | **v0.2**: shop and product archive pages, working days only, off until the owner switches it on | F11 |
+| Quick and bulk edit (the "small addition from support requests", §7) | **v0.2** | F12 |
+
 ## 5. Search keywords
 
 | Field | Value |
@@ -130,6 +140,19 @@ The plugin does the whole job for one store, and all of it is free: no account, 
 - **Estimates on shop and category pages, a whole-order line in the cart, quick and bulk edit, rules by tag, attribute or shipping class.** Each is a "later" row in §4 or a small addition from support requests.
 - **Orders created in the admin, by the REST API or by renewals.** Only checkout records an estimate.
 - **WooCommerce's new block-based product editor.** The fields are in the classic product data panel; the new editor is added when stores use it.
+
+### Scope of v0.2
+
+Written from the "later" lines above (§4's rows and the last "Not doing" item), on Mike's decision of 2026-12-25 to write the second version now, without waiting for the first release (ROADMAP.md). Everything below is free, makes no outside connection, adds no Composer or npm dependency and stores nothing about a shopper. The v0.1 text above is unchanged; v0.2 only adds.
+
+| Capability | In v0.2 | Flow |
+| --- | --- | --- |
+| Making times on tags, shipping classes and global attributes | yes | F9 |
+| A whole-order line in the cart and checkout, classic and blocks | yes, when the owner switches it on | F10 |
+| A making-time sentence on shop and product archive pages | yes, when the owner switches it on | F11 |
+| Quick edit and bulk edit of a product's making time | yes | F12 |
+
+**Still not doing in v0.2:** rules by brand, collection or visibility (§15 question 9); a variation's own shipping class; a product's own (custom, not global) attributes; making times on variable products in archive loops (F11); everything in "Not doing (v1)" above that is not named in the table. The reasons given there still hold.
 
 ## 8. User flows and acceptance criteria
 
@@ -337,9 +360,92 @@ WooCommerce → Made to Order: one screen, rendered by the server, working witho
 - [ ] Given `wp performant-mto estimate <Oak table> --at="2027-01-13 10:00"`, then `earliest` 2027-01-20, `latest` 2027-01-22, exit 0; with `--qty=0`, exit 2; with the Linen cushion's id, `rule` 3–8 and `source` `variations`, exit 0.
 - [ ] Given every control on the screen, then it works with JavaScript off, and axe-core finds no serious or critical violation.
 
+### v0.2 flows
+
+The words, the capability and the build conventions of §8 above apply. **Build order for v0.2** is in ROADMAP.md. v0.2 is done when every box below is ticked and every v0.1 box still is. Nothing in F9 to F12 changes what a v0.1 setup shows: every v0.2 setting that changes what the site shows to shoppers starts off, and a store with no tag, shipping class or attribute rule gets the same estimates as in v0.1.
+
+**F9 Rules by tag, shipping class and attribute (v0.2).** Code: `TermRules` (new, §9), `Rules`, `CategoryRules`, `Settings`, `Cli`.
+
+*Where the owner sets them.* The same three fields as a category's (from, to, applies; both blank: no rule), on the add and edit forms of Products → Tags (`product_tag_add_form_fields`, `product_tag_edit_form_fields`; saved on `created_product_tag`, `edited_product_tag`), of Products → Shipping classes and of each global attribute's terms (Products → Attributes → Configure terms), with the hooks `{taxonomy}_add_form_fields`, `{taxonomy}_edit_form_fields`, `created_{taxonomy}` and `edited_{taxonomy}` WordPress fires for every taxonomy (§15 question 10 for the taxonomy names). They use the same number inputs, the same checks and the same error texts as F1, the same `perfmto_err_<user id>_term_<id>` transient and the same rule for the "Add new" form that saves without reloading (the error shows on the term's edit form and the term is created without a rule). A term that is deleted loses its rule.
+
+*Stored.* In the existing option `perfmto_category_rules` (autoload off), under the keys `tag:<term id>`, `shipping_class:<term id>` and `attribute:<term id>` next to the category ids it already holds; no new option, so §14's uninstall list does not change and a v0.1 install needs no migration (a missing key is no rule). At most 500 entries of these three kinds together (categories keep their own 500): the 501st is refused with "Up to 500 tags, shipping classes and attributes can have a making time." `has_category_rules` stays the one flag: it is true while the option holds at least one entry of any kind, and the front end reads the option only then.
+
+*Which rule applies.* F1's table gains lines 5a and 5b between lines 5 and 6; lines 1 to 5 and 6 to 7 are as they are, so a product with a category rule gets exactly what v0.1 gave it:
+
+| # | When | Rule used | Source recorded |
+| --- | --- | --- | --- |
+| 5a | line 5 did not match, and the product (the parent, for a variation) has a tag, a shipping class, or a term of a global attribute that has a rule | of those terms, the one with the largest *to*; then the largest *from*; then the kind in the order tag, shipping class, attribute; then the lowest term id | `tag:<id>`, `shipping_class:<id>` or `attribute:<id>` |
+| 5b | otherwise | continue with line 6 | — |
+
+Only terms the product is directly assigned to count (a global attribute counts through the terms the product lists, whether or not they are used for variations). A variation's own shipping class is not read, and a product's own custom attributes have no terms, so they carry no rules. The *applies* check, the quantity and the "purchasable, not out of stock" check are F1's. A rule from a term still goes through `perfmto_rule`.
+
+*Empty, error and permission states.* No term rule exists: nothing is read beyond v0.1's reads and nothing changes. A term form with a rule that fails a check: not saved, the earlier values stay, the error shows under the field. A term the user may not edit has no field (WordPress's own capability check on the term form decides; ours adds none). `Status`' green line gains ", <t> tags, shipping classes and attributes" after the categories when t is above 0, and the grey line stands only while no rule of any kind exists. `wp performant-mto rules` lists these terms with `type` `tag`, `shipping_class` or `attribute`. Copy diagnostics counts them as one more level.
+
+- [ ] Given the lab fixture plus the tag "Handmade" (rule 6, always) on the Gift card and the Oak table, then the Gift card gets 6 `tag:<Handmade>` and the Oak table keeps 5–7 `product` (line 4 before 5a).
+- [ ] Given the Walnut shelf also tagged "Handmade" (rule 6), then it keeps 10–15 `category:<Furniture>` (line 5 before 5a).
+- [ ] Given the Gift card with the tag "Handmade" (rule 6) and the shipping class "Bulky" (rule 8–9), then it gets 8–9 `shipping_class:<Bulky>` (the larger *to* wins); given both with *to* 9, then the larger *from* wins; given both equal, then the tag wins.
+- [ ] Given a global attribute "Finish" with the term "Lacquer" (rule 12) assigned to the Gift card, then it gets 12 `attribute:<Lacquer>`; given the Linen cushion's "Sample" (mode `off`), then none (line 1 before 5a).
+- [ ] Given a tag form saved with from 7 and to 5, then the term is saved, no rule is stored, and the edit form shows "The second number must be the same as the first or larger." once.
+- [ ] Given a 501st tag, shipping class or attribute rule, then it is refused with the F9 text above; given the 500 category rules of the large fixture, then a tag rule is still accepted.
+- [ ] Given the tag "Handmade" is deleted, then its key is gone from `perfmto_category_rules` and the Gift card gets none.
+- [ ] Given a store with the v0.1 option and no new keys, then every v0.1 criterion of F1 to F8 passes unchanged and a product page runs no term lookup for tags, shipping classes or attributes.
+- [ ] Given a rule on a tag, then the product page, the cart (F4) and the order (F5) all use it, and the F5 line's `_perfmto_source` is `tag:<id>`.
+
+**F10 The whole order in the cart (v0.2).** Code: `Cart\OrderLine` (new), `Cart\ItemData`, `Calendar`, `Wording`.
+
+Written from §4's row "a general (whole order) date in the cart". When the setting "Show one date for the whole order in the cart and checkout" is on (default off), the cart and checkout show one extra line while at least two cart items have an estimate: the label is the cart label followed by " (all made-to-order items)" (translatable as one string with the label in it, so it always follows the cart label; Must never 1) and the value is the latest of the items' *to* dates, in the site's date format. It is the same date F5 later records as `_perfmto_ready_by`, worked out from the same moment and the same estimates as the items' entries, so the two never differ. With one estimated item, or none, no line is added (it would repeat the item's entry).
+- **Classic cart and checkout:** a row in the totals table through a WooCommerce action named in §15 question 11, on the cart page, the checkout page and its refresh request, as F4's context check does; nowhere else.
+- **Cart and Checkout blocks:** the Store API's cart response carries our value as extension data (`performant-mto`: `{ label, value }`, strings only, present only in the cases above), and a small script, loaded only on a page with the Cart or Checkout block and only while the setting is on, shows it in the totals (§15 question 11 for the mechanism). The script is built with `@wordpress/scripts`, under 3 KB gzipped, calls no other host and reads nothing but the Store API's own answer. With JavaScript off, a block cart shows no line (the items' own entries still show, as they do without it).
+- **Nothing else:** no cookie, no stored value; the order gets nothing new (F5 already records the whole order's date).
+
+*Empty, error and permission states.* Setting off: no line, no script, no extension data. No estimate for any item, or `no_working_day`: no line. A cart of 50 items: still one line and no extra query. There is no request of ours and no capability: it is shopper-facing, read-only, and the setting is saved by F8's form (`manage_woocommerce`, nonce).
+
+- [ ] Given the setting on, W1's moment, the Oak table and the Walnut shelf in the classic cart, then a row "Estimated ready to ship (all made-to-order items): February 3, 2027" shows; with the setting off, no row.
+- [ ] Given the same cart in the Cart block and the Checkout block, then the Store API answer's extension data holds that label and value, and both blocks show the row.
+- [ ] Given the Oak table alone, or the Oak table and the Gift card, then no whole-order row.
+- [ ] Given the F5 order placed from that cart, then its `_perfmto_ready_by` is 2027-02-03, the same date the cart showed.
+- [ ] Given the setting on and the cart emptied, then no row and no extension data.
+- [ ] Given the setting off, then the Cart and Checkout pages load no script of ours.
+- [ ] Given a classic mini-cart in the header and the home page, then no row and +0 queries of ours (as F4).
+- [ ] Given every date in the row, then it follows the cart label (Must never 1, a string test), and a page cache stand-in is never asked to keep it (the cart and checkout are outside it, Must never 4).
+
+**F11 Estimates on shop and category pages (v0.2).** Code: `Front\ArchiveLine` (new), `Front\ProductLine`, `Front\Embed`, `Wording`.
+
+Written from §4's row "positions on archive pages". Off until the owner ticks "Show on shop and category pages" (new setting `auto_place_archive`, default off, shown after "Show on product pages automatically").
+- **Where.** On a classic theme, inside each product of the shop page and of product archives (category, tag, attribute and shipping class pages; search results are not archives here), after the title and price and before the add-to-cart button, through the WooCommerce loop action named in §15 question 12. It is printed only in the page's main product loop, not in the related, upsell or cross-sell loops, which are not archive pages. On a block theme, the block `performant/made-to-order` now also reads the product from the loop it sits in (inside a Product Collection or Product Template block); there is no automatic placement on block themes, as in F3. The shortcode is unchanged.
+- **What it says.** The F3 paragraph with the same "Product page text" and `<p class="perfmto-making-time">`: working days only, never a date (Must never 4: archive pages are cached more than any other). The same rules for simple products as F3: the rule with a quantity of 0; no rule, or the *applies* check fails: nothing; a product that is not purchasable or is out of stock: nothing; once per product per request. A **variable product prints nothing on an archive page in v0.2**, because reading each product's variations would cost a query per product; the product page (F3) and the cart stay exact. Grouped and external products: nothing.
+- **Cost.** One option read and one term lookup for all the products of the page together (§10); the loop's post meta is already read by WooCommerce. No script, no style.
+
+*Empty, error and permission states.* Setting off, or no rule on a product: nothing printed and +0 queries of ours on the page. A page with 0 products: nothing. An archive in a theme that never fires the loop action: nothing (the status header does not warn; a block theme is covered by the block). No capability: shopper-facing; the setting is saved by F8's form.
+
+- [ ] Given the setting on and a classic theme, then the shop page shows exactly one `p.perfmto-making-time` under each of the Oak table ("Usually ready to ship in 5–7 working days."), the Walnut shelf ("10–15 working days") and the Sofa ("10–15 working days"), and none under the Gift card, the Linen cushion (variable) or the grouped product.
+- [ ] Given the Furniture category page, then the same sentence appears under its products; given the Oak table in the Related products on the Walnut shelf's page, then that page has one sentence (its own, F3) and none in the related loop.
+- [ ] Given the setting off (the default), then the shop page has no markup of ours and +0 queries of ours against the plugin inactive.
+- [ ] Given the setting on and 24 products on the page, then queries of ours stay within §10's archive budget with 1 product and with 24.
+- [ ] Given the page cache stand-in, then the shop page's cached copy served a day later on the lab clock is still true and holds no date.
+- [ ] Given a block theme with the block inside a Product Collection on the shop page, then each product with a rule shows its sentence once; the Mug with 2 in stock shows nothing.
+- [ ] Given the Mug with its stock set to 0, then the shop page shows "Usually ready to ship in 10 working days."
+
+**F12 Quick edit and bulk edit (v0.2).** Code: `Admin\QuickEdit` (new), `Admin\ProductFields`, `Rules`.
+
+Written from §7's "quick and bulk edit". On the Products list, Quick Edit shows the four fields of F1's Product row (Made to order, from, to, applies) filled with the product's values, and Bulk Edit shows the same with every field set to "— No change —". They save to the same product meta as F1 (`_perfmto_mode`, `_perfmto_from`, `_perfmto_to`, `_perfmto_when`), through the product object, on WooCommerce's quick-edit and bulk-edit save actions (§15 question 13), with F1's checks and F1's error texts. A bulk edit changes only the products it is applied to and only the fields not left on "No change"; "Set a making time" in bulk needs *from* ("Enter a making time in working days."). A product that is a variation is not on that list and is not touched. The list's own request does the saving, so there is no REST route or action of ours.
+
+The fields in the Bulk Edit panel are plain form fields and need no script. Quick Edit needs a small script (admin only, on the Products list screen only, under 2 KB gzipped, no library, no outside host) to fill the fields from values the list prints in a hidden element of ours in each row; without it, Quick Edit shows the fields empty and saves nothing for them (a field left blank in Quick Edit means no change).
+
+*Empty, error and permission states.* No product selected: WordPress's own message. A product the user may not edit: WooCommerce's and WordPress's own check skips it before our code runs. A product with a rule that fails a check: its other bulk changes are saved, its rule is not, and an error shows on the list's next load for that product's row ("<product name>: <F1 error text>"), in the same 60-second transient as F1 (`perfmto_err_<user id>_post_<id>`). Changing `inherit` or `off` clears the stored *from*, *to* and *applies* as F1 does.
+
+- [ ] Given the Products list and Quick Edit on the Oak table, then the fields show "Set a making time", 5, 7 and "always"; changing 7 to 9 and saving makes the page say "5–9 working days".
+- [ ] Given three products selected in Bulk Edit and "Set a making time" 4 applied, then the three have mode `own`, 4–4 and their other settings are as before; given the same with *from* blank, then none of the three changes and each row shows "Enter a making time in working days.".
+- [ ] Given Bulk Edit with every field on "No change", then no product meta changes.
+- [ ] Given Bulk Edit with "Not made to order", then the Gift card and the Oak table have mode `off` and no rule.
+- [ ] Given a shop manager without the right to edit a product, then Quick Edit and Bulk Edit leave it as it was.
+- [ ] Given the Products list, then the script loads on that screen only, is under 2 KB gzipped, and the Bulk Edit fields work with JavaScript off.
+- [ ] Given Quick Edit and Bulk Edit on a store with HPOS on and off, then both work (products are posts either way).
+
 ## 9. Design
 
 - **Components** (17, one job each; CORE excluded): `Lifecycle` (activation, requirement check, feature declarations, uninstall, privacy text), `Settings` (the settings option, its schema and checks), `ClosedDates` (store, check and expand closed dates), `Calendar` (the count of F2; pure), `Rules` (F1's table and the *applies* check), `CategoryRules` (the category form fields and the map option), `Admin\ProductFields` (product and variation fields and saving), `Wording` (every shopper-facing string, `{days}`, date formatting), `Front\ProductLine` (the product page sentence and its automatic placement), `Front\Embed` (the block and the shortcode), `Cart\ItemData` (the cart and checkout entry and its context check), `Order\Recorder` (F5), `Order\Display` (the order screen line, the orders list column, the customer line), `Overdue` (the query and list), `Admin\Screen` (the screen, the save action, "Check a date"), `Status` (header, Site Health, diagnostics content, the failure record), `Cli`.
+- **Components added in v0.2** (4 more, 21 in all; one job each): `TermRules` (the tag, shipping class and attribute term form fields and their entries in the map option; F9), `Cart\OrderLine` (the whole-order row, the extension data and the cart script; F10), `Front\ArchiveLine` (the sentence in archive loops and the block's loop context; F11), `Admin\QuickEdit` (the quick-edit and bulk-edit fields, their save and the list script; F12). `Rules` gains lines 5a and 5b of F9 and `Settings` gains the keys `auto_place_archive` and `show_order_line` (booleans, both default off); nothing else of v0.1 changes. CORE: no new C-number is used.
 - **CORE:** C1, C2, C3, C6, C8, C12, C13. This plugin's C6 event log is kept in the option `perfmto_events` (autoload off; entries older than 30 days and beyond 1,000 are dropped on each write), not in a table: it records at most one event a day. No job runner (C5) and no outside calls (C7): nothing runs in the background. How CORE reaches the repository is settled when it is created.
 - **One clock.** Everything that needs "now" calls `perfmto_now` once per request and passes the moment on; the lab sets it.
 - **Data.**
@@ -360,6 +466,7 @@ WooCommerce → Made to Order: one screen, rendered by the server, working witho
 
 No custom table, the event log included. `_perfmto_ready_by` is a `Y-m-d` string so that the overdue query can compare it as text; dates are never stored as timestamps.
 
+- **Data, v0.2.** One new stored thing, in an option that exists already: entries `tag:<id>`, `shipping_class:<id>` and `attribute:<id>` in `perfmto_category_rules` (autoload off; up to 500 of those three kinds together, F9), and two booleans in `perfmto_settings` (`auto_place_archive`, `show_order_line`, default off, the activation rule of §14: added only where missing). Nothing is added to orders, products or transients except F12's use of F1's keys and the F1 transient. The §14 uninstall table therefore lists the same things as before and needs no new row: the option is deleted, or kept with "Keep data", as a whole. A v0.1 install upgrades with no migration (missing keys read as no rule and off).
 - **Hooks for developers** (public API, STANDARDS N7). Filters: `perfmto_capability`; `perfmto_now( DateTimeImmutable $now )`; `perfmto_rule( ?array $rule, WC_Product $product, int $quantity )`, where `$rule` is `null` or `[ 'from' => int, 'to' => int, 'when' => 'always'|'backorder', 'source' => string ]`, called after F1's table and before the *applies* check; it may return `null` or a changed array, whose values are checked again (1 to 250, to ≥ from; a result that fails means no estimate); a changed rule's `source` is recorded as returned, or as `filter` when the returned array has no `source` or the callback altered the days but left `source` unchanged; `perfmto_date_format( string $format )`; `perfmto_product_text( string $html, WC_Product $product )`, where `$html` is the whole escaped `<p>` element; `perfmto_closed_dates( array $entries )`, entries shaped like `perfmto_closed`'s (`[ 'from' => 'Y-m-d', 'to' => 'Y-m-d'|'', 'yearly' => bool ]`), applied when the list is read, so added entries are not stored and do not count toward the 100 cap, but are checked like stored ones and dropped when invalid. Action: `perfmto_order_estimated( WC_Order $order, string $ready_by )`, fired by F5 only when it adds a note (step 5).
 - **Admin UI.** One submenu, WooCommerce → Made to Order (STANDARDS N2). Fields on the product, variation and category forms; one column in the orders list. No dashboard widget, no admin-bar item, no notice outside our screen.
 - **Component → flows map.**
@@ -379,6 +486,10 @@ No custom table, the event log included. `_perfmto_ready_by` is a `Y-m-d` string
 | `src/Overdue.php`, `src/Status.php` | F7, F8 | administrator, shop_manager |
 | `src/Cli.php` | F8 | shell user |
 | `src/Lifecycle.php` | §11, §14 | administrator, network administrator |
+| `src/TermRules.php` (v0.2) | F9 | shop_manager |
+| `src/Cart/OrderLine.php`, `assets/cart-order-line/` (v0.2) | F10 | logged-out shopper, customer |
+| `src/Front/ArchiveLine.php` (v0.2) | F11 | logged-out shopper |
+| `src/Admin/QuickEdit.php`, `assets/quick-edit/` (v0.2) | F12 | shop_manager |
 
 ## 10. Performance budget
 
@@ -393,6 +504,20 @@ No custom table, the event log included. `_perfmto_ready_by` is a `Y-m-d` string
 | Orders list, 20 orders | +2 queries at most against the plugin inactive, HPOS on and off | a test on the list |
 | Our screen | 8 queries of ours at most; under 300 ms (nightly) | large fixture |
 | Autoloaded options | `perfmto_settings` and `perfmto_db_version` together under 1,400 bytes with every field at its longest (text limits are counted in characters, `mb_strlen()`; the test fills them with 4-byte characters) | autoload test (STANDARDS §4.3) |
+| Background work | none | — |
+
+**Budgets added in v0.2** (counted as above; every v0.1 row still holds with its numbers, and the rows below apply only where a v0.2 setting or rule is in use).
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| A single product page, a store with a tag, shipping class or attribute rule | 1 more query of ours than v0.1's row: one term lookup for tags, shipping classes and the attributes that have a rule, made at all only when the option holds one (so 2 at most for a simple product, 3 for a variable one); no markup beyond the one `<p>` | a test on the fixture's product pages |
+| A single product page, a store with no such rule | the v0.1 row exactly | the same test |
+| The cart page, the checkout page and each Store API cart or checkout request | 1 more query than v0.1's row, however many items (one term lookup for every item together), so 3 at most; the whole-order row adds none | a test with 1 item and with 50, setting on and off |
+| Cart and checkout script (F10) | none while the setting is off; while on, one script of under 3 KB gzipped on the Cart and Checkout block pages only, no style, no outside host | the build's size check; the front-end check |
+| Shop and archive pages (F11) | setting off: +0 queries, no markup; setting on: 2 queries of ours at most however many products (the option, and one term lookup for the page's products together); one `<p>` per product with a rule; no script or style | a test with 1 and with 24 products |
+| The Products list (F12) | +0 queries of ours (the values are read from the product objects the list already holds); one script of under 2 KB gzipped on that screen only | a test on the list, 20 products |
+| Autoloaded options | `perfmto_settings` and `perfmto_db_version` together still under 1,400 bytes with every field at its longest, the two new booleans included | the autoload test |
+| Our screen | still 8 queries of ours at most (the two new fields add none) | large fixture |
 | Background work | none | — |
 
 ## 11. Compatibility
@@ -436,6 +561,21 @@ No custom table, the event log included. `_perfmto_ready_by` is a `Y-m-d` string
 | F8 | Playwright `screen.spec`, `permissions.spec`; PHPUnit `CliTest` | the form's checks, "Check a date", 403 answers, exit codes, the diagnostics content |
 | §14 | upgrade and uninstall suites (CORE C12, C14); PHPUnit `LifecycleTest` | the leftover scan is empty after uninstall: no options, product meta, order item meta or order meta of ours, in either order store; private notes remain. With "Keep data" ticked: uninstall, reinstall and activate, then at W1's moment `wp performant-mto estimate` gives the same `rule`, `source`, `earliest` and `latest` for every fixture product as before uninstalling (the Walnut shelf's category rule included), the F5 order's column shows the same date, and every option in §14's table is unchanged; deactivate and activate change no setting |
 
+**Tests added in v0.2.** The lab and its fixture are as above, plus the fixture's tag "Handmade", the shipping class "Bulky" and the attribute "Finish" with the term "Lacquer" (F9's boxes), and for the large runs 500 more term rules of those kinds.
+
+| Flow / rule | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F9 | PHPUnit `TermRulesTest`, `RulesTest` (lines 5a and 5b); Playwright `fields.spec` (tag, shipping class and attribute forms) | every F9 criterion; every v0.1 `RulesTest` case unchanged |
+| F9, §14 | PHPUnit `LifecycleTest` | a v0.1 option upgrades with no change; uninstall leaves no `tag:`, `shipping_class:` or `attribute:` entry, with and without "Keep data"; the option list in §14 is unchanged |
+| F10 | PHPUnit `OrderLineTest`; Playwright `cart.spec` (classic and block) | every F10 criterion; the cart's date equals F5's `_perfmto_ready_by`; no script with the setting off |
+| F11 | PHPUnit `ArchiveLineTest`; Playwright `archive.spec`, `embed.spec` (the block in a Product Collection), `cache.spec` | every F11 criterion; no variable product prints; a cached archive served a day later is still true |
+| F12 | PHPUnit `QuickEditTest`; Playwright `quickedit.spec` | every F12 criterion, with JavaScript on and (bulk) off |
+| §10 v0.2 | PHPUnit and Playwright budget tests; the large fixture, nightly | every row of "Budgets added in v0.2" |
+| Must never 1, 4, 6, 7, 8 | the existing string, cache, request-log, database-scan and cap tests, extended | no string of F10 or F11 says "guaranteed", "will ship", "delivered by" or counts down; no date on any archive page; no outside request from the new scripts; nothing about a visitor stored; the 500-entry cap of F9 holds |
+| Must never 2 | the source scan of `bin/check`, unchanged | `src/` still calls none of the listed setters; F12 writes only our four product meta keys |
+
+Edge cases added in v0.2: a tag, a shipping class and an attribute with the same rule (the tag wins); a term id that exists in two kinds (the key's prefix tells them apart); a product with a shipping class and no other rule (line 5a); a rule on a term the product loses later (the next estimate does not use it); the whole-order row with the cut-off passing between two requests (each request uses one moment); a bulk edit across 200 products (each saved through its object; WordPress's own page size bounds the batch); a Quick Edit with JavaScript blocked (fields empty, nothing saved for them).
+
 Edge cases to test, each with its expected result: a rule of 250 (accepted) and 251 (refused); the cut-off at 00:00 (every order starts the next day, W14); an order at exactly the cut-off (after it); a closed range of 366 days counting both ends (accepted) and 367 (refused); two closed entries that overlap (both apply, no error); a closed date in the past (kept, ignored by the count); 29 February every year (F2); a product in a category whose parent has a rule but which has none itself (no rule from the parent); a variation of a product set to "Not made to order" whose own mode is `own` (the variation's rule, line 2 before line 3); a variable product whose only rules apply on backorder (no product-page sentence; the cart is exact); a quantity change in the block cart (the Store API answer has the new entry or none); a cart left open across midnight (the next request shows the new day's dates); an order whose items were refunded (its estimate unchanged); the product page text with HTML in it (escaped, shown as text); the site's time zone changed after orders were placed (recorded dates unchanged; overdue uses the new zone's "today").
 
 ## 13. Privacy, security and outside connections
@@ -464,6 +604,8 @@ Edge cases to test, each with its expected result: a rule of 250 (accepted) and 
 
 Every delete by key, product meta included, runs 1,000 rows per query until none remain. Because "Keep data" keeps every setting and rule, a reinstall gives the same estimates as before, with `has_category_rules` worked out again on activation.
 
+- **v0.2:** adds no table, no option and no meta key and changes no uninstall row (§9, "Data, v0.2"). The upgrade bumps `perfmto_db_version` only and adds the two new booleans where missing, both off; deactivating and activating again changes no setting. Uninstalling removes the new term entries with the option they live in.
+
 - **Multisite:** as §11.
 
 ## 15. Open questions
@@ -476,6 +618,11 @@ Every delete by key, product meta included, runs 1,000 rows per query until none
 6. **The admin order screen.** That `woocommerce_after_order_itemmeta` fires once per line on the order screen with HPOS on and off, and that our underscore keys would otherwise be listed raw. WooCommerce 11.0 stops saving item meta hidden through `woocommerce_hidden_order_itemmeta` from the "Add meta" button (§16), which is what we want for our keys. *Answered: `orders.spec` shows one line under the item on the order screen, and none of our raw keys listed, on the store the tests site uses; `DisplayTest` covers the action and the hidden keys, and the filter does not depend on the order store.*
 7. **WooCommerce's version numbers** for the readme header. *Answered: requires at least 11.2, tested up to 11.3 (§11).*
 8. **The classic checkout's refresh.** That `is_checkout()` is true during WooCommerce's checkout refresh request, so the review table keeps the entry. *Answered: not relied on. The context check (`Cart\ItemData::in_context()`) accepts the refresh request by its action name (`wc-ajax=update_order_review`) as well as `is_checkout()`, so the review table keeps the entry either way.*
+9. **Brand, collection and visibility rules (v0.2).** The comparison in §4 lists brand, collection and visibility next to tag, attribute and shipping class. What "collection" and "visibility" mean on the other plugin's page was not read beyond that one line, and whether the brand taxonomy is part of the WooCommerce versions of §11 was not checked. They are left out of v0.2 until a source is read; F9's mechanism would fit any taxonomy.
+10. **The taxonomy names (F9).** `product_tag` and `product_shipping_class` and the `pa_` prefix of global attributes are expected from WooCommerce's source but were not read for this spec; so was whether the shipping-class screen fires the generic `{taxonomy}_add_form_fields` and `{taxonomy}_edit_form_fields` hooks and the attribute-terms screen does too. To settle by reading the source before F9 is built.
+11. **The whole-order row (F10).** Which WooCommerce action puts a row in the classic cart's and checkout's totals tables, which registration gives the Store API extension data (and its schema), and how a script shows a line in the block totals without a build dependency we do not already have, were not read. If the blocks need more than a small script, F10 ships for the classic cart and checkout first and the blocks follow, and this question is answered in the PR that builds it.
+12. **The archive loop (F11).** The loop action for "after title and price", how to tell the main loop from the related and upsell loops, and which context key tells the block the loop's product, were not read. The criteria above say what must happen; the hook names are settled when it is built.
+13. **Quick and bulk edit (F12).** WooCommerce's save actions for quick edit and bulk edit, the hooks that print extra fields in each panel, and how a row's values reach the quick-edit script, were not read. They are settled when F12 is built; F1's checks and keys do not change.
 
 ## 16. Sources
 

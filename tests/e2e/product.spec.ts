@@ -19,12 +19,25 @@ test.describe( 'Product page', () => {
 		products[ key ] = { id, url: url || `/?p=${ id }&post_type=product` };
 	};
 
+	let theme = '';
+
 	test.beforeAll( () => {
+		// The dev stack ships block themes, where automatic placement prints nothing (#116, #113):
+		// the owner places the block, so put it in the Single Product template, as cache.spec does.
+		theme = testsCli( 'wp theme list --status=active --field=name' ).trim();
+		testsCli( 'wp theme activate twentytwentyfive' );
+		const content = '<!-- wp:post-title /--><!-- wp:performant/made-to-order /--><!-- wp:post-content /-->';
+		const template = testsCli( `wp post create --post_type=wp_template --post_name=single-product --post_title="Single Product" --post_status=publish --post_content='${ content }' --porcelain` ).trim();
+		testsCli( `wp term create wp_theme twentytwentyfive >/dev/null 2>&1; wp post term set ${ template } wp_theme twentytwentyfive` );
 		create( 'oak', 'Oak table', 5, 7 );
 		create( 'walnut', 'Walnut shelf', 10, 15 );
 	} );
 
 	test.afterAll( () => {
+		testsCli( 'wp post delete $(wp post list --post_type=wp_template --name=single-product --format=ids) --force || true' );
+		if ( theme ) {
+			testsCli( `wp theme activate ${ theme }` );
+		}
 		for ( const { id } of Object.values( products ) ) {
 			if ( id ) {
 				testsCli( `wp post delete ${ id } --force` );

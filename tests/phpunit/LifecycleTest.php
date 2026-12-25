@@ -35,7 +35,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( Settings::defaults(), get_option( 'perfmto_settings' ) );
 		$this->assertSame( '', get_option( 'perfmto_settings' )['product_text'] );
 		$this->assertSame( '', get_option( 'perfmto_settings' )['cart_label'] );
-		$this->assertSame( '1', get_option( 'perfmto_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfmto_db_version' ) );
 		$this->assertTrue( $this->autoloads( 'perfmto_settings' ) );
 		$this->assertTrue( $this->autoloads( 'perfmto_db_version' ) );
 		$this->assertFalse( get_option( 'perfmto_keep_data' ) );
@@ -79,15 +79,71 @@ class LifecycleTest extends WP_UnitTestCase {
 	}
 
 	public function test_newer_stored_version_is_left_alone() {
-		update_option( 'perfmto_db_version', '1' );
+		update_option( 'perfmto_db_version', '3' );
 		Lifecycle::ensure();
-		$this->assertSame( '1', get_option( 'perfmto_db_version' ) );
+		$this->assertSame( '3', get_option( 'perfmto_db_version' ) );
 	}
 
 	public function test_old_stored_version_is_brought_up_to_date() {
 		update_option( 'perfmto_db_version', '0' );
 		Lifecycle::ensure();
-		$this->assertSame( '1', get_option( 'perfmto_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfmto_db_version' ) );
+	}
+
+	/**
+	 * A v0.1 install: db version 1, settings without the two v0.2 keys, every other value set.
+	 */
+	private function store_v01_install(): array {
+		$v01 = array_merge(
+			Settings::defaults(),
+			array(
+				'cutoff'     => '14:00',
+				'cart_label' => 'Ready by',
+				'saved_at'   => '2026-01-01T00:00:00Z',
+			)
+		);
+		unset( $v01['auto_place_archive'], $v01['show_order_line'] );
+		update_option( 'perfmto_settings', $v01 );
+		update_option( 'perfmto_db_version', '1' );
+		return $v01;
+	}
+
+	public function test_v01_install_upgrades_with_both_switches_off_and_nothing_else_changed() {
+		$v01 = $this->store_v01_install();
+
+		Lifecycle::ensure();
+
+		$after = get_option( 'perfmto_settings' );
+		$this->assertFalse( $after['auto_place_archive'] );
+		$this->assertFalse( $after['show_order_line'] );
+		$this->assertSame( '2', get_option( 'perfmto_db_version' ) );
+		unset( $after['auto_place_archive'], $after['show_order_line'] );
+		$this->assertSame( $v01, $after );
+	}
+
+	public function test_v01_upgrade_run_twice_changes_nothing() {
+		$this->store_v01_install();
+		Lifecycle::ensure();
+		$once = get_option( 'perfmto_settings' );
+
+		Lifecycle::ensure();
+
+		$this->assertSame( $once, get_option( 'perfmto_settings' ) );
+		$this->assertSame( '2', get_option( 'perfmto_db_version' ) );
+	}
+
+	public function test_deactivate_and_activate_change_no_v02_setting() {
+		$this->store_v01_install();
+		Lifecycle::ensure();
+		Settings::set( 'auto_place_archive', true );
+		Settings::set( 'show_order_line', true );
+		$before = get_option( 'perfmto_settings' );
+
+		Lifecycle::activate();
+
+		$this->assertSame( $before, get_option( 'perfmto_settings' ) );
+		$this->assertTrue( get_option( 'perfmto_settings' )['auto_place_archive'] );
+		$this->assertTrue( get_option( 'perfmto_settings' )['show_order_line'] );
 	}
 
 	public function test_declarations_are_hooked_after_boot() {

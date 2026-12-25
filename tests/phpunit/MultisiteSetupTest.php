@@ -47,7 +47,7 @@ class MultisiteSetupTest extends WP_UnitTestCase {
 
 		$this->render_screen();
 
-		$this->assertSame( '1', get_option( 'perfmto_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfmto_db_version' ) );
 		$this->assertSame( Settings::defaults(), get_option( 'perfmto_settings' ) );
 	}
 
@@ -73,7 +73,7 @@ class MultisiteSetupTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $settings_writes );
 		$this->assertSame( 0, $version_writes );
 		$this->assertSame( $before, get_option( 'perfmto_settings' ) );
-		$this->assertSame( '1', get_option( 'perfmto_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfmto_db_version' ) );
 	}
 
 	public function test_new_site_is_set_up_on_first_render_and_main_site_is_untouched(): void {
@@ -96,7 +96,7 @@ class MultisiteSetupTest extends WP_UnitTestCase {
 			wp_set_current_user( $admin );
 			$this->assertFalse( get_option( 'perfmto_db_version' ) );
 			$this->render_screen();
-			$this->assertSame( '1', get_option( 'perfmto_db_version' ) );
+			$this->assertSame( '2', get_option( 'perfmto_db_version' ) );
 			$this->assertSame( Settings::defaults(), get_option( 'perfmto_settings' ) );
 		} finally {
 			restore_current_blog();

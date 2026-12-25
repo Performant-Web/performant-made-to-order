@@ -42,6 +42,8 @@ class Settings {
 			'cart_label'         => '',
 			'auto_place'         => true,
 			'show_on_orders'     => false,
+			'auto_place_archive' => false,
+			'show_order_line'    => false,
 			'has_category_rules' => false,
 			'saved_at'           => '',
 			'last_failure_date'  => '',
@@ -133,8 +135,10 @@ class Settings {
 
 		self::check_texts( $input, $values, $errors );
 
-		$values['auto_place']     = ! empty( $input['auto_place'] );
-		$values['show_on_orders'] = ! empty( $input['show_on_orders'] );
+		$values['auto_place']         = ! empty( $input['auto_place'] );
+		$values['show_on_orders']     = ! empty( $input['show_on_orders'] );
+		$values['auto_place_archive'] = ! empty( $input['auto_place_archive'] );
+		$values['show_order_line']    = ! empty( $input['show_order_line'] );
 
 		return array(
 			'values' => $values,

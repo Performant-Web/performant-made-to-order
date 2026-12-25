@@ -185,4 +185,44 @@ class ItemDataTest extends \WP_UnitTestCase {
 
 		WC()->cart->empty_cart();
 	}
+
+	/**
+	 * SPEC §10 v0.2: with a tag rule, one term lookup for every item together, so 3 queries at most.
+	 */
+	public function test_tag_rule_in_the_cart_costs_three_queries_at_most_for_one_and_fifty_items() {
+		global $wpdb;
+		$this->in_context();
+		$tag = $this->ids['handmade'];
+		wp_set_object_terms( $this->ids['gift_card'], array( $tag ), 'product_tag' );
+		$map                 = get_option( 'perfmto_category_rules' );
+		$map[ "tag:{$tag}" ] = array(
+			'from' => 6,
+			'to'   => 6,
+			'when' => 'always',
+		);
+		\Performant\MadeToOrder\CategoryRules::write( $map );
+
+		WC()->cart = new \WC_Cart();
+		WC()->cart->add_to_cart( $this->ids['gift_card'], 1 );
+		$item = array_values( WC()->cart->get_cart() )[0];
+
+		foreach ( array( 1, 50 ) as $count ) {
+			ClosedDates::flush();
+			ItemData::reset();
+			\Performant\MadeToOrder\CategoryRules::reset_cache();
+			// Forget only what we read: the option copies and the product's term relationships.
+			wp_cache_delete( 'perfmto_category_rules', 'options' );
+			wp_cache_delete( 'perfmto_closed', 'options' );
+			clean_object_term_cache( $this->ids['gift_card'], 'product' );
+			$wpdb->save_queries = true;
+			$wpdb->queries      = array();
+			$before             = $wpdb->num_queries;
+			for ( $i = 0; $i < $count; $i++ ) {
+				$entries = apply_filters( 'woocommerce_get_item_data', array(), $item );
+			}
+			$used = $wpdb->num_queries - $before;
+			$this->assertNotEmpty( $entries, 'The tag rule gives an entry.' );
+			$this->assertLessThanOrEqual( 3, $used, "{$count} items: " . implode( ' | ', array_column( $wpdb->queries, 0 ) ) );
+		}
+	}
 }

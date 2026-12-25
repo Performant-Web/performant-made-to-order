@@ -10,6 +10,7 @@
 
 namespace Performant\MadeToOrder;
 
+use WC_Product;
 use WP_Error;
 
 /**
@@ -70,6 +71,101 @@ class TermRules {
 			return "shipping_class:{$term_id}";
 		}
 		return str_starts_with( $taxonomy, 'pa_' ) ? "attribute:{$term_id}" : '';
+	}
+
+	/**
+	 * The rule from the tag, shipping class or attribute term that applies to a product, or null (SPEC §8 F9, 5a).
+	 *
+	 * Nothing is read unless the option holds a prefixed entry. The product's terms are read in one query
+	 * (none when a cart priming already did), then each taxonomy comes from the cache.
+	 *
+	 * @param WC_Product $level The product (a variation's parent).
+	 * @return array{from:int,to:int,when:string,source:string}|null
+	 */
+	public static function rule_for( WC_Product $level ): ?array {
+		if ( empty( Settings::get()['has_category_rules'] ) || 0 === self::count( CategoryRules::map() ) ) {
+			return null;
+		}
+		$id = $level->get_id();
+		update_object_term_cache( array( $id ), 'product' );
+
+		$map  = CategoryRules::map();
+		$best = null;
+		foreach ( self::taxonomies( $level ) as $rank => $taxonomy ) {
+			$terms = get_the_terms( $id, $taxonomy );
+			if ( ! is_array( $terms ) ) {
+				continue;
+			}
+			foreach ( $terms as $term ) {
+				$term_id = (int) $term->term_id;
+				$key     = self::key( $term_id, $taxonomy );
+				$entry   = '' === $key ? null : CategoryRules::valid( $map[ $key ] ?? null );
+				if ( null === $entry ) {
+					continue;
+				}
+				$entry += array(
+					'key'  => $key,
+					'rank' => $rank,
+					'id'   => $term_id,
+				);
+				if ( null === $best || self::beats( $entry, $best ) ) {
+					$best = $entry;
+				}
+			}
+		}
+		if ( null === $best ) {
+			return null;
+		}
+		return array(
+			'from'   => $best['from'],
+			'to'     => $best['to'],
+			'when'   => $best['when'],
+			'source' => $best['key'],
+		);
+	}
+
+	/**
+	 * Prime the term cache for a cart's products together, so rule_for() adds no query per item.
+	 *
+	 * @param int[] $product_ids Parent or simple product ids.
+	 */
+	public static function prime( array $product_ids ): void {
+		if ( ! empty( Settings::get()['has_category_rules'] ) && self::count( CategoryRules::map() ) > 0 && $product_ids ) {
+			update_object_term_cache( array_values( array_unique( $product_ids ) ), 'product' );
+		}
+	}
+
+	/**
+	 * The taxonomies to look in, in tie-break order: tags, shipping classes, then the product's global attributes.
+	 *
+	 * @param WC_Product $level The product.
+	 * @return array<int,string> Rank (0 tag, 1 shipping class, 2 attribute) => taxonomy; attributes share rank 2.
+	 */
+	private static function taxonomies( WC_Product $level ): array {
+		$out = array( 'product_tag', 'product_shipping_class' );
+		foreach ( array_keys( $level->get_attributes() ) as $name ) {
+			if ( is_string( $name ) && str_starts_with( $name, 'pa_' ) ) {
+				$out[] = $name;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether a candidate beats the best so far: larger to, larger from, kind order, lower id.
+	 *
+	 * @param array<string,mixed> $a    Candidate.
+	 * @param array<string,mixed> $best Best so far.
+	 */
+	private static function beats( array $a, array $best ): bool {
+		foreach ( array( 'to', 'from' ) as $field ) {
+			if ( $a[ $field ] !== $best[ $field ] ) {
+				return $a[ $field ] > $best[ $field ];
+			}
+		}
+		$kind_a = min( $a['rank'], 2 );
+		$kind_b = min( $best['rank'], 2 );
+		return $kind_a !== $kind_b ? $kind_a < $kind_b : $a['id'] < $best['id'];
 	}
 
 	/**

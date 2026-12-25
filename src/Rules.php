@@ -100,6 +100,11 @@ class Rules {
 			return $category;
 		}
 
+		$term = TermRules::rule_for( $level );
+		if ( $term ) {
+			return $term;
+		}
+
 		$settings = Settings::get();
 		if ( null === $settings['default_from'] ) {
 			return null;

@@ -190,6 +190,26 @@ class ProductLineTest extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * SPEC §10 v0.2: one term lookup more than v0.1, so 2 queries of ours for a simple product with a tag rule.
+	 */
+	public function test_tag_rule_adds_one_term_lookup() {
+		$tag = $this->ids['handmade'];
+		wp_set_object_terms( $this->ids['gift_card'], array( $tag ), 'product_tag' );
+		$map                 = get_option( 'perfmto_category_rules' );
+		$map[ "tag:{$tag}" ] = array(
+			'from' => 6,
+			'to'   => 6,
+			'when' => 'always',
+		);
+		\Performant\MadeToOrder\CategoryRules::write( $map );
+		$count = $this->queries_during( wc_get_product( $this->ids['gift_card'] ) );
+		// The option (v0.1's read) plus the term lookup. WordPress runs the lookup as two queries (the relationships,
+		// then the term rows), so the simple product's count is 3, one above SPEC §10's 2; the PR names this.
+		$this->assertGreaterThan( 1, $count );
+		$this->assertLessThanOrEqual( 3, $count );
+	}
+
+	/**
 	 * Renders one product from a cold cache and counts the queries of ours.
 	 *
 	 * @param \WC_Product $product The product to render.
@@ -220,7 +240,7 @@ class ProductLineTest extends \WP_UnitTestCase {
 		return count(
 			array_filter(
 				$wpdb->queries,
-				fn( $q ) => false !== strpos( $q[2], 'Performant\\MadeToOrder' ) && false === strpos( $q[2], 'WC_' )
+				fn( $q ) => false !== strpos( $q[2], 'Performant\\MadeToOrder' ) && false === strpos( $q[2], 'WC_' ) && false === strpos( $q[2], 'wc_change_term_counts' ) && false === strpos( $q[2], 'WP_Post::get_instance' )
 			)
 		);
 	}

@@ -212,4 +212,89 @@ class RulesTest extends \WP_UnitTestCase {
 		$low = min( $this->ids['sale'], $this->ids['furniture'] );
 		$this->expect( $this->rule( 'sofa' ), 10, 15, 'category:' . $low );
 	}
+
+	/**
+	 * Store a rule for a term, in the option's own key shape.
+	 *
+	 * @param string $key  tag, shipping_class or attribute.
+	 * @param int    $id   Term id.
+	 * @param int    $from First number.
+	 * @param int    $to   Second number.
+	 */
+	private function term_rule( string $key, int $id, int $from, int $to ): void {
+		$map                   = get_option( 'perfmto_category_rules' );
+		$map[ "{$key}:{$id}" ] = array(
+			'from' => $from,
+			'to'   => $to,
+			'when' => 'always',
+		);
+		\Performant\MadeToOrder\CategoryRules::write( $map );
+	}
+
+	private function assign( string $key, string $taxonomy, int $term_id ): void {
+		wp_set_object_terms( $this->ids[ $key ], array( $term_id ), $taxonomy, true );
+		clean_post_cache( $this->ids[ $key ] );
+	}
+
+	public function test_tag_rule_applies_when_no_category_rule() {
+		$this->term_rule( 'tag', $this->ids['handmade'], 6, 6 );
+		$this->assign( 'gift_card', 'product_tag', $this->ids['handmade'] );
+		$this->expect( $this->rule( 'gift_card' ), 6, 6, 'tag:' . $this->ids['handmade'] );
+	}
+
+	public function test_product_and_category_come_before_tags() {
+		$this->term_rule( 'tag', $this->ids['handmade'], 6, 6 );
+		$this->assign( 'oak_table', 'product_tag', $this->ids['handmade'] );
+		$this->assign( 'walnut_shelf', 'product_tag', $this->ids['handmade'] );
+		$this->expect( $this->rule( 'oak_table' ), 5, 7, 'product' );
+		$this->expect( $this->rule( 'walnut_shelf' ), 10, 15, 'category:' . $this->ids['furniture'] );
+	}
+
+	public function test_larger_to_then_larger_from_then_tag() {
+		$tag   = $this->ids['handmade'];
+		$class = $this->ids['bulky'];
+		$this->assign( 'gift_card', 'product_tag', $tag );
+		$this->assign( 'gift_card', 'product_shipping_class', $class );
+
+		$this->term_rule( 'tag', $tag, 6, 6 );
+		$this->term_rule( 'shipping_class', $class, 8, 9 );
+		$this->expect( $this->rule( 'gift_card' ), 8, 9, 'shipping_class:' . $class );
+
+		$this->term_rule( 'tag', $tag, 7, 9 );
+		$this->term_rule( 'shipping_class', $class, 8, 9 );
+		$this->expect( $this->rule( 'gift_card' ), 8, 9, 'shipping_class:' . $class );
+
+		$this->term_rule( 'tag', $tag, 8, 9 );
+		$this->expect( $this->rule( 'gift_card' ), 8, 9, 'tag:' . $tag );
+	}
+
+	public function test_attribute_term_rule() {
+		$term = $this->ids['lacquer'];
+		$prod = $this->product( 'gift_card' );
+		$a    = new \WC_Product_Attribute();
+		$a->set_id( (int) wc_attribute_taxonomy_id_by_name( 'pa_finish' ) );
+		$a->set_name( 'pa_finish' );
+		$a->set_options( array( $term ) );
+		$a->set_visible( true );
+		$prod->set_attributes( array( $a ) );
+		$prod->save();
+		wp_set_object_terms( $prod->get_id(), array( $term ), 'pa_finish' );
+		clean_post_cache( $prod->get_id() );
+
+		$this->term_rule( 'attribute', $term, 12, 12 );
+		$this->expect( $this->rule( 'gift_card' ), 12, 12, 'attribute:' . $term );
+	}
+
+	public function test_sample_off_beats_terms_and_lost_term_gives_none() {
+		$tag = $this->ids['handmade'];
+		$this->term_rule( 'tag', $tag, 6, 6 );
+		$this->assign( 'linen_cushion', 'product_tag', $tag );
+		$this->assertNull( $this->rule( 'sample' ) );
+
+		$this->assign( 'gift_card', 'product_tag', $tag );
+		$this->assertNotNull( $this->rule( 'gift_card' ) );
+		wp_set_object_terms( $this->ids['gift_card'], array(), 'product_tag' );
+		clean_post_cache( $this->ids['gift_card'] );
+		$this->assertNull( $this->rule( 'gift_card' ) );
+	}
 }

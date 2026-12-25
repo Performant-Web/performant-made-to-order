@@ -133,6 +133,60 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertSame( 'Making times are set on 3 products, 1 variation and 2 categories. Store default: 5 working days.', $header['text'] );
 	}
 
+	public function test_a_term_rule_alone_is_green_not_grey() {
+		$now = $this->now();
+		$this->closed( '2027-12-25' );
+		update_option(
+			'perfmto_category_rules',
+			array(
+				'tag:7' => array(
+					'from' => 1,
+					'to'   => 1,
+					'when' => 'always',
+				),
+			)
+		);
+
+		$header = Status::header( $now );
+
+		$this->assertSame( 'green', $header['colour'] );
+		$this->assertSame( 'Making times are set on 0 products, 0 variations and 0 categories, 1 tag, shipping class or attribute.', $header['text'] );
+	}
+
+	public function test_term_entries_are_not_counted_as_categories() {
+		$now = $this->now();
+		$this->closed( '2027-12-25' );
+		update_option(
+			'perfmto_category_rules',
+			array(
+				11                 => array(
+					'from' => 1,
+					'to'   => 1,
+					'when' => 'always',
+				),
+				'tag:7'            => array(
+					'from' => 1,
+					'to'   => 1,
+					'when' => 'always',
+				),
+				'shipping_class:8' => array(
+					'from' => 1,
+					'to'   => 1,
+					'when' => 'always',
+				),
+				'attribute:9'      => array(
+					'from' => 1,
+					'to'   => 1,
+					'when' => 'always',
+				),
+			)
+		);
+
+		$header = Status::header( $now );
+
+		$this->assertSame( 'Making times are set on 0 products, 0 variations and 1 category, 3 tags, shipping classes and attributes.', $header['text'] );
+	}
+
 	public function test_fixed_offset_time_zone_beats_green() {
 		update_option( 'timezone_string', '' );
 		update_option( 'gmt_offset', -5 );

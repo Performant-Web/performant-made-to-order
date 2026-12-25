@@ -18,7 +18,8 @@ use WP_Error;
  */
 class TermRules {
 
-	const MAX = 500;
+	const MAX   = 500;
+	const TYPES = array( 'tag', 'shipping_class', 'attribute' );
 
 	/**
 	 * Hook once every taxonomy exists (the pa_ ones register on init).
@@ -255,6 +256,41 @@ class TermRules {
 	 */
 	public static function count( array $map ): int {
 		return count( array_filter( array_keys( $map ), 'is_string' ) );
+	}
+
+	/**
+	 * How many term entries are stored, read from the option (Status runs after the map may have changed).
+	 */
+	public static function stored_count(): int {
+		$stored = get_option( CategoryRules::OPTION, array() );
+		return self::count( is_array( $stored ) ? $stored : array() );
+	}
+
+	/**
+	 * Every valid term rule, tags then shipping classes then attributes, each by term id ascending, for WP-CLI.
+	 *
+	 * @return array<int,array{type:string,id:int,name:string,from:int,to:int,when:string}>
+	 */
+	public static function entries(): array {
+		$map = CategoryRules::map();
+		$out = array();
+		foreach ( array_keys( $map ) as $key ) {
+			if ( ! is_string( $key ) || ! preg_match( '/^(tag|shipping_class|attribute):(\d+)$/', $key, $parts ) ) {
+				continue;
+			}
+			$entry = CategoryRules::valid( $map[ $key ] );
+			if ( null === $entry ) {
+				continue;
+			}
+			$term  = get_term( (int) $parts[2] );
+			$out[] = array(
+				'type' => $parts[1],
+				'id'   => (int) $parts[2],
+				'name' => $term instanceof \WP_Term ? $term->name : '',
+			) + $entry;
+		}
+		usort( $out, static fn( array $a, array $b ): int => array( array_search( $a['type'], self::TYPES, true ), $a['id'] ) <=> array( array_search( $b['type'], self::TYPES, true ), $b['id'] ) );
+		return $out;
 	}
 
 	/**

@@ -185,6 +185,17 @@ class Cli {
 				'applies' => $entry['when'],
 			);
 		}
+		foreach ( TermRules::entries() as $entry ) {
+			$rows[] = array(
+				'type'    => $entry['type'],
+				'id'      => (string) $entry['id'],
+				'name'    => $entry['name'],
+				'mode'    => 'own',
+				'from'    => (string) $entry['from'],
+				'to'      => (string) $entry['to'],
+				'applies' => $entry['when'],
+			);
+		}
 		return self::result( 0, '', $rows );
 	}
 

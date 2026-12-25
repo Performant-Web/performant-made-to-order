@@ -8,6 +8,7 @@
 namespace Performant\MadeToOrder\Tests;
 
 use Performant\MadeToOrder\Cart\ItemData;
+use Performant\MadeToOrder\CategoryRules;
 use Performant\MadeToOrder\Cli;
 use Performant\MadeToOrder\ClosedDates;
 use Performant\MadeToOrder\Settings;
@@ -110,6 +111,47 @@ class CliTest extends \WP_UnitTestCase {
 		);
 		$sample = $r['rows'][4];
 		$this->assertSame( array( '', '', '' ), array( $sample['from'], $sample['to'], $sample['applies'] ) );
+	}
+
+	public function test_rules_lists_term_rules_after_categories(): void {
+		$tag = self::factory()->term->create(
+			array(
+				'taxonomy' => 'product_tag',
+				'name'     => 'Hand made',
+			)
+		);
+
+		$map = get_option( 'perfmto_category_rules', array() );
+
+		$map[ "tag:{$tag}" ]     = $this->rule( 1, 2, 'always' );
+		$map['shipping_class:5'] = $this->rule( 3, 3, 'backorder' );
+		$map['attribute:6']      = $this->rule( 4, 5, 'always' );
+		update_option( 'perfmto_category_rules', $map );
+		CategoryRules::reset_cache();
+
+		$rows = array_slice( Cli::rules_result( array() )['rows'], -3 );
+
+		$this->assertSame( array( 'tag', 'shipping_class', 'attribute' ), array_column( $rows, 'type' ) );
+		$this->assertSame( array( (string) $tag, '5', '6' ), array_column( $rows, 'id' ) );
+		$this->assertSame( 'Hand made', $rows[0]['name'] );
+		$this->assertSame( array( '1', '2', 'always' ), array( $rows[0]['from'], $rows[0]['to'], $rows[0]['applies'] ) );
+		$this->assertSame( 'backorder', $rows[1]['applies'] );
+	}
+
+	/**
+	 * A stored term rule.
+	 *
+	 * @param int    $from The working days from.
+	 * @param int    $to   The working days to.
+	 * @param string $when The applies value.
+	 * @return array<string,mixed>
+	 */
+	private function rule( int $from, int $to, string $when ): array {
+		return array(
+			'from' => $from,
+			'to'   => $to,
+			'when' => $when,
+		);
 	}
 
 	public function test_overdue_reads_two_pages(): void {

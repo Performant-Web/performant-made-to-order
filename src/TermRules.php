@@ -1,0 +1,170 @@
+<?php
+/**
+ * Making times on product tags and global attribute terms (SPEC §8 F9, §9).
+ *
+ * Shipping classes have no term screen in WooCommerce (show_ui is false), so their form is not built;
+ * the `shipping_class:` kind is still stored and counted (SPEC §15 question 10).
+ *
+ * @package Performant\MadeToOrder
+ */
+
+namespace Performant\MadeToOrder;
+
+use WP_Error;
+
+/**
+ * The term form fields; entries live in `perfmto_category_rules` under `tag:`, `shipping_class:` and `attribute:` keys.
+ */
+class TermRules {
+
+	const MAX = 500;
+
+	/**
+	 * Hook once every taxonomy exists (the pa_ ones register on init).
+	 */
+	public static function register(): void {
+		add_action( 'init', array( self::class, 'hook' ), 20 );
+	}
+
+	/**
+	 * Hook the add and edit forms (admin only) and the delete cleanup for each taxonomy.
+	 */
+	public static function hook(): void {
+		$taxonomies = array_merge( array( 'product_tag', 'product_shipping_class' ), array_filter( get_object_taxonomies( 'product' ), static fn( $name ) => str_starts_with( $name, 'pa_' ) ) );
+		foreach ( $taxonomies as $taxonomy ) {
+			add_action(
+				"delete_{$taxonomy}",
+				static function ( $term_id ) use ( $taxonomy ) {
+					self::delete( (int) $term_id, $taxonomy );
+				}
+			);
+			if ( ! is_admin() ) {
+				continue;
+			}
+			add_action( "{$taxonomy}_add_form_fields", array( self::class, 'render_add' ) );
+			add_action(
+				"{$taxonomy}_edit_form_fields",
+				static function ( $term ) {
+					self::render_edit( $term );
+				}
+			);
+			$save = static function ( $term_id ) use ( $taxonomy ) {
+				self::save( (int) $term_id, $taxonomy );
+			};
+			add_action( "created_{$taxonomy}", $save );
+			add_action( "edited_{$taxonomy}", $save );
+		}
+	}
+
+	/**
+	 * The storage key for a term, or '' for a taxonomy we do not handle.
+	 *
+	 * @param int    $term_id  Term id.
+	 * @param string $taxonomy Taxonomy name.
+	 */
+	public static function key( int $term_id, string $taxonomy ): string {
+		if ( 'product_tag' === $taxonomy ) {
+			return "tag:{$term_id}";
+		}
+		if ( 'product_shipping_class' === $taxonomy ) {
+			return "shipping_class:{$term_id}";
+		}
+		return str_starts_with( $taxonomy, 'pa_' ) ? "attribute:{$term_id}" : '';
+	}
+
+	/**
+	 * Print the fields on the add form.
+	 */
+	public static function render_add(): void {
+		echo '<div class="form-field"><label for="perfmto_from">' . esc_html__( 'Making time (working days)', 'performant-made-to-order-for-woocommerce' ) . '</label>';
+		CategoryRules::numbers( '', '', '' );
+		echo '</div><div class="form-field"><label for="perfmto_when">' . esc_html__( 'Applies', 'performant-made-to-order-for-woocommerce' ) . '</label>';
+		CategoryRules::when_select( 'always' );
+		echo '<p>' . esc_html( self::help() ) . '</p></div>';
+	}
+
+	/**
+	 * Print the fields on the edit form.
+	 *
+	 * @param \WP_Term $term The term.
+	 */
+	public static function render_edit( $term ): void {
+		$id    = (int) $term->term_id;
+		$entry = CategoryRules::valid( CategoryRules::map()[ self::key( $id, (string) $term->taxonomy ) ] ?? null );
+		$flash = Settings::take_flash( 'term', $id );
+		$error = isset( $flash['perfmto_from'] ) && is_string( $flash['perfmto_from'] ) ? $flash['perfmto_from'] : '';
+
+		echo '<tr class="form-field"><th scope="row"><label for="perfmto_from">' . esc_html__( 'Making time (working days)', 'performant-made-to-order-for-woocommerce' ) . '</label></th><td>';
+		CategoryRules::numbers( $entry ? (string) $entry['from'] : '', $entry ? (string) $entry['to'] : '', $error );
+		echo '</td></tr><tr class="form-field"><th scope="row"><label for="perfmto_when">' . esc_html__( 'Applies', 'performant-made-to-order-for-woocommerce' ) . '</label></th><td>';
+		CategoryRules::when_select( $entry ? $entry['when'] : 'always' );
+		echo '<p class="description">' . esc_html( self::help() ) . '</p></td></tr>';
+	}
+
+	/**
+	 * Save the posted fields for a term.
+	 *
+	 * @param int    $term_id  The term id.
+	 * @param string $taxonomy Its taxonomy.
+	 */
+	public static function save( int $term_id, string $taxonomy ): void {
+		$key = self::key( $term_id, $taxonomy );
+		// WordPress has checked the nonce and capability; a request without our fields changes nothing.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing
+		if ( '' === $key || ! current_user_can( 'edit_term', $term_id ) || ! isset( $_POST['perfmto_from'], $_POST['perfmto_to'], $_POST['perfmto_when'] ) ) {
+			return;
+		}
+		$from = CategoryRules::posted( 'perfmto_from' );
+		$to   = CategoryRules::posted( 'perfmto_to' );
+		$when = 'backorder' === CategoryRules::posted( 'perfmto_when' ) ? 'backorder' : 'always';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		$rule = Settings::check_rule( $from, $to, false );
+		if ( $rule instanceof WP_Error ) {
+			Settings::flash( 'term', $term_id, array( 'perfmto_from' => $rule->get_error_message() ) );
+			return;
+		}
+
+		$map = CategoryRules::map();
+		if ( null === $rule ) {
+			unset( $map[ $key ] );
+		} elseif ( ! isset( $map[ $key ] ) && self::count( $map ) >= self::MAX ) {
+			Settings::flash( 'term', $term_id, array( 'perfmto_from' => __( 'Up to 500 tags, shipping classes and attributes can have a making time.', 'performant-made-to-order-for-woocommerce' ) ) );
+			return;
+		} else {
+			$map[ $key ] = $rule + array( 'when' => $when );
+		}
+		CategoryRules::write( $map );
+	}
+
+	/**
+	 * Remove a deleted term's rule.
+	 *
+	 * @param int    $term_id  The term id.
+	 * @param string $taxonomy Its taxonomy.
+	 */
+	public static function delete( int $term_id, string $taxonomy ): void {
+		$key = self::key( $term_id, $taxonomy );
+		$map = CategoryRules::map();
+		if ( '' !== $key && isset( $map[ $key ] ) ) {
+			unset( $map[ $key ] );
+			CategoryRules::write( $map );
+		}
+	}
+
+	/**
+	 * How many tag, shipping class and attribute entries a map holds.
+	 *
+	 * @param array<int|string,mixed> $map The map.
+	 */
+	public static function count( array $map ): int {
+		return count( array_filter( array_keys( $map ), 'is_string' ) );
+	}
+
+	/**
+	 * The help line under the fields.
+	 */
+	private static function help(): string {
+		return __( 'Leave both blank for no making time on this term.', 'performant-made-to-order-for-woocommerce' );
+	}
+}

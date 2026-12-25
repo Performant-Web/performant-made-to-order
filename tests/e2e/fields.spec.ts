@@ -62,3 +62,24 @@ test.describe( 'Category fields', () => {
 		}
 	} );
 } );
+
+test.describe( 'Tag and attribute term fields', () => {
+	test( 'a tag and an attribute term keep a making time', async ( { admin, page } ) => {
+		const tag = testsCli( 'wp term create product_tag "Tag e2e" --porcelain' ).trim();
+		const attr = testsCli( 'wp wc product_attribute create --name="Finish e2e" --slug=finish-e2e --user=1 --porcelain' ).trim();
+		const term = testsCli( 'wp term create pa_finish-e2e "Lacquer e2e" --porcelain' ).trim();
+		try {
+			for ( const [ taxonomy, id ] of [ [ 'product_tag', tag ], [ 'pa_finish-e2e', term ] ] ) {
+				await admin.visitAdminPage( 'term.php', `taxonomy=${ taxonomy }&tag_ID=${ id }&post_type=product` );
+				await page.locator( '#perfmto_from' ).fill( '3' );
+				await page.locator( '#perfmto_to' ).fill( '5' );
+				await page.locator( 'input[type=submit].button-primary' ).click();
+				await expect( page.locator( '#perfmto_from' ) ).toHaveValue( '3' );
+				await expect( page.locator( '#perfmto_to' ) ).toHaveValue( '5' );
+			}
+		} finally {
+			testsCli( `wp term delete product_tag ${ tag }` );
+			testsCli( `wp wc product_attribute delete ${ attr } --force=true --user=1` );
+		}
+	} );
+} );

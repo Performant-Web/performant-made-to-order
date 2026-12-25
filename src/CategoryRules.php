@@ -81,6 +81,9 @@ class CategoryRules {
 	public static function entries(): array {
 		$out = array();
 		foreach ( array_keys( self::map() ) as $term_id ) {
+			if ( ! is_int( $term_id ) ) {
+				continue; // A tag:, shipping_class: or attribute: entry (TermRules).
+			}
 			$entry = self::valid( self::map()[ $term_id ] );
 			if ( null !== $entry ) {
 				$out[ (int) $term_id ] = $entry;
@@ -145,7 +148,7 @@ class CategoryRules {
 		$map = self::map();
 		if ( null === $rule ) {
 			unset( $map[ $term_id ] );
-		} elseif ( ! isset( $map[ $term_id ] ) && count( $map ) >= self::MAX ) {
+		} elseif ( ! isset( $map[ $term_id ] ) && self::count( $map ) >= self::MAX ) {
 			Settings::flash( 'term', $term_id, array( 'perfmto_from' => __( 'Up to 500 categories can have a making time.', 'performant-made-to-order-for-woocommerce' ) ) );
 			return;
 		} else {
@@ -165,6 +168,20 @@ class CategoryRules {
 			unset( $map[ (int) $term_id ] );
 			self::write( $map );
 		}
+	}
+
+	/**
+	 * How many category entries a map holds (the keys that are plain term ids).
+	 *
+	 * @param array<int|string,mixed>|null $map The map, or null for the stored one.
+	 */
+	public static function count( ?array $map = null ): int {
+		if ( null === $map ) {
+			// Read the option, not the per-request copy: callers such as Status may run after it was deleted.
+			$stored = get_option( self::OPTION, array() );
+			$map    = is_array( $stored ) ? $stored : array();
+		}
+		return count( array_filter( array_keys( $map ), 'is_int' ) );
 	}
 
 	/**
@@ -197,7 +214,7 @@ class CategoryRules {
 	 * @param mixed $entry One stored value.
 	 * @return array{from:int,to:int,when:string}|null
 	 */
-	private static function valid( $entry ): ?array {
+	public static function valid( $entry ): ?array {
 		if ( ! is_array( $entry ) || ! isset( $entry['from'], $entry['to'], $entry['when'] ) || ! is_scalar( $entry['from'] ) || ! is_scalar( $entry['to'] ) ) {
 			return null;
 		}
@@ -214,9 +231,9 @@ class CategoryRules {
 	/**
 	 * The stored map, read once per request.
 	 *
-	 * @return array<int,mixed>
+	 * @return array<int|string,mixed>
 	 */
-	private static function map(): array {
+	public static function map(): array {
 		if ( null === self::$cache ) {
 			$stored      = get_option( self::OPTION, array() );
 			self::$cache = is_array( $stored ) ? $stored : array();
@@ -227,9 +244,9 @@ class CategoryRules {
 	/**
 	 * Store the map and update the flag.
 	 *
-	 * @param array<int,mixed> $map The new map.
+	 * @param array<int|string,mixed> $map The new map.
 	 */
-	private static function write( array $map ): void {
+	public static function write( array $map ): void {
 		if ( false === get_option( self::OPTION ) ) {
 			add_option( self::OPTION, '', '', false );
 		}
@@ -243,7 +260,7 @@ class CategoryRules {
 	 *
 	 * @param string $key Field name.
 	 */
-	private static function posted( string $key ): string {
+	public static function posted( string $key ): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput
 		$value = isset( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : '';
 		return is_string( $value ) ? trim( sanitize_text_field( $value ) ) : '';
@@ -263,7 +280,7 @@ class CategoryRules {
 	 * @param string $to    Stored to.
 	 * @param string $error Message to show, or ''.
 	 */
-	private static function numbers( string $from, string $to, string $error ): void {
+	public static function numbers( string $from, string $to, string $error ): void {
 		$attrs = ' type="number" min="1" max="250" step="1"' . ( '' !== $error ? ' aria-describedby="perfmto_from_error"' : '' );
 		echo '<input name="perfmto_from" id="perfmto_from" value="' . esc_attr( $from ) . '"' . $attrs . ' /> '; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo esc_html__( 'to', 'performant-made-to-order-for-woocommerce' );
@@ -278,7 +295,7 @@ class CategoryRules {
 	 *
 	 * @param string $current always or backorder.
 	 */
-	private static function when_select( string $current ): void {
+	public static function when_select( string $current ): void {
 		echo '<select name="perfmto_when" id="perfmto_when">';
 		echo '<option value="always"' . selected( $current, 'always', false ) . '>' . esc_html__( 'Always', 'performant-made-to-order-for-woocommerce' ) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '<option value="backorder"' . selected( $current, 'backorder', false ) . '>' . esc_html__( 'Only when on backorder', 'performant-made-to-order-for-woocommerce' ) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

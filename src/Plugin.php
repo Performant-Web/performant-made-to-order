@@ -49,6 +49,7 @@ final class Plugin {
 		if ( is_admin() ) {
 			Admin\ProductFields::register();
 			Admin\Screen::register();
+			Admin\QuickEdit::register();
 		}
 
 		// Site Health builds its Info tab in the admin and over REST, where is_admin() is not a reliable test.

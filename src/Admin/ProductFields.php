@@ -99,26 +99,41 @@ final class ProductFields {
 			$in[ $key ] = self::posted( $post, 'perfmto_' . $key, $index );
 		}
 
+		$error = self::apply( $product, $mode, $in );
+		if ( '' !== $error ) {
+			Settings::flash( 'post', $id, array( 'perfmto_from' => $error ) );
+			return;
+		}
+		$product->save();
+	}
+
+	/**
+	 * Set the four meta keys on a product object, without saving it. Shared with Admin\QuickEdit.
+	 *
+	 * @param WC_Product           $product The product.
+	 * @param string               $mode    inherit, own or off.
+	 * @param array<string,string> $in      from, to and when, as typed.
+	 * @return string The error text, or '' when the values were applied.
+	 */
+	public static function apply( WC_Product $product, string $mode, array $in ): string {
 		if ( 'own' === $mode ) {
-			$rule = Settings::check_rule( $in['from'], $in['to'], true );
+			$rule = Settings::check_rule( $in['from'] ?? '', $in['to'] ?? '', true );
 			if ( ! is_array( $rule ) ) {
-				$message = is_wp_error( $rule ) ? $rule->get_error_message() : '';
-				Settings::flash( 'post', $id, array( 'perfmto_from' => $message ) );
-				return;
+				return is_wp_error( $rule ) ? $rule->get_error_message() : '';
 			}
 			$product->update_meta_data( self::META['mode'], 'own' );
 			$product->update_meta_data( self::META['from'], $rule['from'] );
 			$product->update_meta_data( self::META['to'], $rule['to'] );
-			$product->update_meta_data( self::META['when'], 'backorder' === $in['when'] ? 'backorder' : 'always' );
-		} else {
-			foreach ( self::META as $meta ) {
-				$product->delete_meta_data( $meta );
-			}
-			if ( 'off' === $mode ) {
-				$product->update_meta_data( self::META['mode'], 'off' );
-			}
+			$product->update_meta_data( self::META['when'], isset( $in['when'] ) && 'backorder' === $in['when'] ? 'backorder' : 'always' );
+			return '';
 		}
-		$product->save();
+		foreach ( self::META as $meta ) {
+			$product->delete_meta_data( $meta );
+		}
+		if ( 'off' === $mode ) {
+			$product->update_meta_data( self::META['mode'], 'off' );
+		}
+		return '';
 	}
 
 	/**

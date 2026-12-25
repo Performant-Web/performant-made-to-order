@@ -62,6 +62,7 @@ Deleting the plugin removes its settings, closed dates, category and product mak
 
 = 0.2.0 =
 * In development.
+* The status line, `wp performant-mto rules` and Copy diagnostics count tag, shipping class and attribute making times as well as products, variations and categories.
 * Settings → "Show on shop and category pages" and "Show one date for the whole order in the cart and checkout", both off by default. Upgrading from 0.1 keeps every setting as it was.
 
 = 0.1.0 =

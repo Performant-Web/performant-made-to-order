@@ -111,6 +111,23 @@ class CategoryRulesTest extends \WP_UnitTestCase {
 		$this->assertSame( 3, $this->map()[ $this->ids['furniture'] ]['from'] );
 	}
 
+	public function test_category_cap_counts_category_keys_only() {
+		$map = $this->map();
+		for ( $i = 1; $i <= 500; $i++ ) {
+			$map[ 'tag:' . ( 900000 + $i ) ] = array(
+				'from' => 1,
+				'to'   => 1,
+				'when' => 'always',
+			);
+		}
+		update_option( 'perfmto_category_rules', $map, false );
+		CategoryRules::reset_cache();
+		$extra = (int) wp_insert_term( 'Extra', 'product_cat' )['term_id'];
+		$this->post( $extra, '3', '3' );
+		$this->assertSame( 3, $this->map()[ $extra ]['from'] );
+		$this->assertCount( 3, CategoryRules::entries() );
+	}
+
 	public function test_update_without_our_fields_changes_nothing() {
 		wp_update_term( $this->ids['furniture'], 'product_cat', array( 'name' => 'Furniture 2' ) );
 		$this->assertSame( 10, $this->map()[ $this->ids['furniture'] ]['from'] );

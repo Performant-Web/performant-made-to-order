@@ -82,6 +82,8 @@ class Fixture {
 		\Performant\MadeToOrder\Settings::set( 'has_category_rules', true );
 		\Performant\MadeToOrder\CategoryRules::reset_cache();
 
+		$ids = array_merge( $ids, self::term_kinds() );
+
 		$ids['oak_table']   = self::simple( 'Oak table', array(), array( 'own', 5, 7, 'always' ) );
 		$ids['walnut_shelf'] = self::simple( 'Walnut shelf', array( $ids['furniture'] ) );
 		$ids['sofa']        = self::simple( 'Sofa', array( $ids['furniture'], $ids['sale'] ) );
@@ -98,6 +100,29 @@ class Fixture {
 		$ids['table_set'] = $set->save();
 
 		return $ids;
+	}
+
+	/**
+	 * The tag "Handmade", the shipping class "Bulky" and the global attribute "Finish" with its term "Lacquer"; no rules, none assigned.
+	 *
+	 * @return array<string,int>
+	 */
+	private static function term_kinds(): array {
+		$out = array();
+		foreach ( array(
+			'handmade' => array( 'Handmade', 'product_tag' ),
+			'bulky'    => array( 'Bulky', 'product_shipping_class' ),
+		) as $key => $def ) {
+			$term       = wp_insert_term( $def[0], $def[1] );
+			$out[ $key ] = is_array( $term ) ? (int) $term['term_id'] : (int) get_term_by( 'name', $def[0], $def[1] )->term_id;
+		}
+		if ( ! taxonomy_exists( 'pa_finish' ) ) {
+			wc_create_attribute( array( 'name' => 'Finish', 'slug' => 'finish' ) );
+			register_taxonomy( 'pa_finish', 'product' );
+		}
+		$term           = wp_insert_term( 'Lacquer', 'pa_finish' );
+		$out['lacquer'] = is_array( $term ) ? (int) $term['term_id'] : (int) get_term_by( 'name', 'Lacquer', 'pa_finish' )->term_id;
+		return $out;
 	}
 
 	/**

@@ -233,8 +233,7 @@ class Status {
 		foreach ( (array) $rows as $row ) {
 			$out[ 'product' === $row->post_type ? 'products' : 'variations' ] = (int) $row->n;
 		}
-		$map               = get_option( CategoryRules::OPTION, array() );
-		$out['categories'] = is_array( $map ) ? count( $map ) : 0;
+		$out['categories'] = CategoryRules::count();
 		$out['any']        = $out['products'] + $out['variations'] + $out['categories'] > 0 || ! empty( Settings::get()['default_from'] );
 		wp_cache_set( 'rule_counts', $out, 'perfmto_request' );
 		return $out;

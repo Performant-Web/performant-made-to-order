@@ -39,6 +39,7 @@ class TermRulesTest extends \WP_UnitTestCase {
 
 	public function tear_down() {
 		$_POST = array();
+		set_current_screen( 'front' );
 		CategoryRules::reset_cache();
 		parent::tear_down();
 	}
@@ -74,6 +75,39 @@ class TermRulesTest extends \WP_UnitTestCase {
 		$flash = Settings::take_flash( 'term', $this->ids['handmade'] );
 		$this->assertSame( 'The second number must be the same as the first or larger.', $flash['perfmto_from'] );
 		$this->assertEmpty( Settings::take_flash( 'term', $this->ids['handmade'] ) );
+	}
+
+	public function test_add_form_creates_the_term_without_a_rule_on_error() {
+		// The add-form hooks are registered only in the admin, so this test runs as the admin screen would.
+		set_current_screen( 'edit-product_tag' );
+		TermRules::hook();
+		$new   = self::factory()->term->create(
+			array(
+				'taxonomy' => 'product_tag',
+				'name'     => 'Fresh tag',
+			)
+		);
+		$_POST = array(
+			'perfmto_from' => '7',
+			'perfmto_to'   => '5',
+			'perfmto_when' => 'always',
+		);
+		do_action( 'created_product_tag', $new );
+		$this->assertArrayNotHasKey( 'tag:' . $new, $this->map() );
+		$flash = Settings::take_flash( 'term', $new );
+		$this->assertSame( 'The second number must be the same as the first or larger.', $flash['perfmto_from'] );
+
+		$_POST = array(
+			'perfmto_from' => '6',
+			'perfmto_to'   => '',
+			'perfmto_when' => 'always',
+		);
+		do_action( 'created_product_tag', $new );
+		$_POST  = array();
+		$stored = $this->map()[ 'tag:' . $new ];
+		$this->assertSame( 6, $stored['from'] );
+		$this->assertSame( 6, $stored['to'] );
+		$this->assertSame( 'always', $stored['when'] );
 	}
 
 	public function test_limit_of_500_term_rules() {

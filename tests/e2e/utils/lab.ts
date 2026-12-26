@@ -27,3 +27,20 @@ export function labPageCache( action: 'on' | 'off' ): void {
 			: `rm -f wp-content/mu-plugins/perfmto-lab-page-cache.php && rm -rf ${ folder }`
 	);
 }
+
+/**
+ * Test-only classic theme with WooCommerce support (tests/e2e/fixtures/classic-theme): `on` copies and activates it
+ * and returns the theme that was active, `off` activates `previous` and removes it.
+ */
+export function classicTheme( action: 'on' | 'off', previous = '' ): string {
+	if ( action === 'on' ) {
+		const active = testsCli( 'wp theme list --status=active --field=name' ).trim();
+		testsCli( 'rm -rf wp-content/themes/perfmto-classic && cp -r wp-content/plugins/performant-made-to-order-for-woocommerce/tests/e2e/fixtures/classic-theme wp-content/themes/perfmto-classic && wp theme activate perfmto-classic' );
+		return active;
+	}
+	if ( previous ) {
+		testsCli( `wp theme activate ${ previous }` );
+	}
+	testsCli( 'rm -rf wp-content/themes/perfmto-classic; wp option delete theme_mods_perfmto-classic || true' );
+	return '';
+}

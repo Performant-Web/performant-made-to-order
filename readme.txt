@@ -66,6 +66,7 @@ Deleting the plugin removes its settings, closed dates, category and product mak
 * Settings → "Show on shop and category pages" and "Show one date for the whole order in the cart and checkout", both off by default. Upgrading from 0.1 keeps every setting as it was.
 * With "Show one date for the whole order in the cart and checkout" on and two or more made-to-order items in the cart, the classic cart and checkout show "Estimated ready to ship (all made-to-order items)" with the latest of the items' dates, just before the Total. The Store API cart response carries the same label and value for the Cart and Checkout blocks.
 * The Cart and Checkout blocks show the same row under their totals, through a small script (under 3 KB) loaded only on those pages and only while the setting is on.
+* With "Show on shop and category pages" on, classic themes show the making time (working days, never a date) under each simple product's price on the shop and category pages; not in related products or search results, and not for variable, grouped or external products. The Made to order block inside a product loop follows the same rules.
 
 = 0.1.0 =
 * In development.

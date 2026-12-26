@@ -62,6 +62,7 @@ final class Plugin {
 
 		if ( ! is_admin() ) {
 			Front\ProductLine::register();
+			Front\ArchiveLine::register();
 		}
 
 		/**

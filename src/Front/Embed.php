@@ -49,7 +49,19 @@ class Embed {
 		if ( $block instanceof WP_Block && isset( $block->context['postId'] ) && 'product' === ( $block->context['postType'] ?? '' ) ) {
 			$post_id = absint( $block->context['postId'] );
 		}
+		if ( $post_id && self::is_loop_product( $post_id ) ) {
+			return self::print_for( $post_id, true );
+		}
 		return self::print_for( $post_id ? $post_id : get_the_ID() );
+	}
+
+	/**
+	 * Is the block in a product loop, rather than on the product's own page?
+	 *
+	 * @param int $post_id The block's product.
+	 */
+	private static function is_loop_product( int $post_id ): bool {
+		return ! is_product() || get_queried_object_id() !== $post_id;
 	}
 
 	/**
@@ -90,12 +102,16 @@ class Embed {
 	 * The sentence for a post id when it is a product, else ''.
 	 *
 	 * @param int|false $post_id Post id.
+	 * @param bool      $archive Whether to follow the archive rules (F11): nothing for a variable product.
 	 */
-	private static function print_for( $post_id ): string {
+	private static function print_for( $post_id, bool $archive = false ): string {
 		if ( ! $post_id || 'product' !== get_post_type( $post_id ) ) {
 			return '';
 		}
 		$product = wc_get_product( $post_id );
-		return $product instanceof WC_Product ? ProductLine::print_once( $product ) : '';
+		if ( ! $product instanceof WC_Product ) {
+			return '';
+		}
+		return $archive ? ArchiveLine::html( $product ) : ProductLine::print_once( $product );
 	}
 }

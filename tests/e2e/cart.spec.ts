@@ -94,3 +94,74 @@ test.describe( 'Cart and checkout item data', () => {
 		}
 	} );
 } );
+
+// SPEC §8 F10: one date for the whole order in the classic cart and checkout, only while the setting is on.
+test.describe( 'The whole-order row in the classic cart and checkout', () => {
+	const ORDER_LABEL = `${ LABEL } (all made-to-order items)`;
+	const ids: string[] = [];
+	const kept: Record< string, string > = {};
+
+	const set_order_line = ( on: boolean ) =>
+		testsCli( `wp eval 'update_option( "perfmto_settings", array_merge( (array) get_option( "perfmto_settings", array() ), array( "show_order_line" => ${ on ? 'true' : 'false' } ) ) );'` );
+
+	const create = ( command: string ): string => {
+		const id = testsCli( `${ command } --porcelain` ).trim();
+		ids.push( id );
+		return id;
+	};
+
+	test.beforeAll( () => {
+		labClock( 'on' );
+		for ( const option of [ 'timezone_string', 'date_format' ] ) {
+			kept[ option ] = testsCli( `wp option get ${ option }` ).trim();
+		}
+		kept.perfmto_settings = testsCli( 'wp option get perfmto_settings --format=json || true' ).trim();
+		testsCli( 'wp option update timezone_string America/Toronto && wp option update date_format "F j, Y"' );
+		for ( const [ name, from, to ] of [ [ 'Oak table', 5, 7 ], [ 'Walnut shelf', 10, 15 ] ] ) {
+			const id = create( `wp wc product create --name="${ name }" --type=simple --regular_price=10 --user=1` );
+			testsCli( `wp post meta update ${ id } _perfmto_mode own && wp post meta update ${ id } _perfmto_from ${ from } && wp post meta update ${ id } _perfmto_to ${ to } && wp post meta update ${ id } _perfmto_when always` );
+		}
+		create( 'wp post create --post_type=page --post_status=publish --post_title="Classic cart F10" --post_content="[woocommerce_cart]"' );
+		create( 'wp post create --post_type=page --post_status=publish --post_title="Classic checkout F10" --post_content="[woocommerce_checkout]"' );
+	} );
+
+	test.afterAll( () => {
+		for ( const id of ids ) {
+			testsCli( `wp post delete ${ id } --force` );
+		}
+		for ( const [ option, value ] of Object.entries( kept ) ) {
+			if ( 'perfmto_settings' === option ) {
+				testsCli( value ? `wp option update ${ option } '${ value }' --format=json` : `wp option delete ${ option }` );
+			} else {
+				testsCli( `wp option update ${ option } "${ value }"` );
+			}
+		}
+		labClock( 'off' );
+	} );
+
+	test( 'the row shows with the setting on and not with it off', async ( { page } ) => {
+		const [ oak, walnut, cart, checkout ] = ids;
+		await page.goto( `/?add-to-cart=${ oak }` );
+		await page.goto( `/?add-to-cart=${ walnut }` );
+
+		set_order_line( true );
+		await page.goto( `/?page_id=${ cart }` );
+		const row = page.locator( '.cart_totals tr.perfmto-order-line' );
+		await expect( row.locator( 'th' ) ).toHaveText( ORDER_LABEL );
+		await expect( row.locator( 'td' ) ).toHaveText( 'February 3, 2027' );
+		// Just before the Total row.
+		await expect( page.locator( '.cart_totals tr.perfmto-order-line + tr.order-total' ) ).toHaveCount( 1 );
+
+		await page.goto( `/?page_id=${ checkout }` );
+		// The review table is refreshed by update_order_review once the page loads; the row is in both.
+		await expect( page.locator( '.woocommerce-checkout-review-order-table tr.perfmto-order-line td' ) ).toHaveText( 'February 3, 2027' );
+
+		set_order_line( false );
+		await page.goto( `/?page_id=${ cart }` );
+		await expect( page.locator( '.cart_totals' ) ).toBeVisible();
+		await expect( page.locator( 'tr.perfmto-order-line' ) ).toHaveCount( 0 );
+		await page.goto( `/?page_id=${ checkout }` );
+		await expect( page.locator( '.woocommerce-checkout-review-order-table' ) ).toBeVisible();
+		await expect( page.locator( 'tr.perfmto-order-line' ) ).toHaveCount( 0 );
+	} );
+} );

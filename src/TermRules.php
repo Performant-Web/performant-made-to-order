@@ -78,7 +78,7 @@ class TermRules {
 	 * The rule from the tag, shipping class or attribute term that applies to a product, or null (SPEC §8 F9, 5a).
 	 *
 	 * Nothing is read unless the option holds a prefixed entry. The product's terms are read in one query
-	 * (none when a cart priming already did), then each taxonomy comes from the cache.
+	 * of ours (none when a cart priming already did).
 	 *
 	 * @param WC_Product $level The product (a variation's parent).
 	 * @return array{from:int,to:int,when:string,source:string}|null
@@ -88,30 +88,27 @@ class TermRules {
 			return null;
 		}
 		$id = $level->get_id();
-		update_object_term_cache( array( $id ), 'product' );
 
-		$map  = CategoryRules::map();
-		$best = null;
-		foreach ( self::taxonomies( $level ) as $rank => $taxonomy ) {
-			$terms = get_the_terms( $id, $taxonomy );
-			if ( ! is_array( $terms ) ) {
+		$map   = CategoryRules::map();
+		$best  = null;
+		$ranks = array_flip( self::taxonomies( $level ) );
+		foreach ( self::rows( array( $id ) )[ $id ] as $row ) {
+			if ( ! isset( $ranks[ $row[0] ] ) ) {
 				continue;
 			}
-			foreach ( $terms as $term ) {
-				$term_id = (int) $term->term_id;
-				$key     = self::key( $term_id, $taxonomy );
-				$entry   = '' === $key ? null : CategoryRules::valid( $map[ $key ] ?? null );
-				if ( null === $entry ) {
-					continue;
-				}
-				$entry += array(
-					'key'  => $key,
-					'rank' => $rank,
-					'id'   => $term_id,
-				);
-				if ( null === $best || self::beats( $entry, $best ) ) {
-					$best = $entry;
-				}
+			$term_id = $row[1];
+			$key     = self::key( $term_id, $row[0] );
+			$entry   = '' === $key ? null : CategoryRules::valid( $map[ $key ] ?? null );
+			if ( null === $entry ) {
+				continue;
+			}
+			$entry += array(
+				'key'  => $key,
+				'rank' => $ranks[ $row[0] ],
+				'id'   => $term_id,
+			);
+			if ( null === $best || self::beats( $entry, $best ) ) {
+				$best = $entry;
 			}
 		}
 		if ( null === $best ) {
@@ -126,14 +123,86 @@ class TermRules {
 	}
 
 	/**
-	 * Prime the term cache for a cart's products together, so rule_for() adds no query per item.
+	 * Read the terms of a cart's products together, in one query, so rule_for() adds no query per item.
 	 *
 	 * @param int[] $product_ids Parent or simple product ids.
 	 */
 	public static function prime( array $product_ids ): void {
 		if ( ! empty( Settings::get()['has_category_rules'] ) && self::count( CategoryRules::map() ) > 0 && $product_ids ) {
-			update_object_term_cache( array_values( array_unique( $product_ids ) ), 'product' );
+			self::rows( $product_ids );
 		}
+	}
+
+	/**
+	 * The tag, shipping class and attribute terms of products, as [taxonomy, term id] pairs, in one query for
+	 * the products not yet read. Kept in the object cache under the terms' last-changed stamp, so a term
+	 * change makes the next read fresh. Two queries would be WordPress's own way (relations, then term rows);
+	 * the rule needs only the ids, so one is enough (SPEC §10).
+	 *
+	 * @param int[] $product_ids Product ids (parents or simple products).
+	 * @return array<int,array<int,array{0:string,1:int}>> By product id.
+	 */
+	private static function rows( array $product_ids ): array {
+		global $wpdb;
+		$stamp = wp_cache_get_last_changed( 'terms' );
+		$out   = array();
+		$miss  = array();
+		foreach ( array_unique( array_map( 'intval', $product_ids ) ) as $id ) {
+			$hit = wp_cache_get( $id . ':' . $stamp, 'perfmto_terms' );
+			if ( is_array( $hit ) ) {
+				$out[ $id ] = $hit;
+			} else {
+				$miss[]     = $id;
+				$out[ $id ] = array();
+			}
+		}
+		$taxonomies = array_merge( array( 'product_tag', 'product_shipping_class' ), array_filter( get_object_taxonomies( 'product' ), static fn( $name ) => str_starts_with( $name, 'pa_' ) ) );
+		// A page's main query has usually loaded the terms already: use what WordPress holds, no query.
+		foreach ( $miss as $i => $id ) {
+			$known = self::from_core_cache( $id, $taxonomies );
+			if ( null !== $known ) {
+				$out[ $id ] = $known;
+				unset( $miss[ $i ] );
+			}
+		}
+		if ( ! $miss ) {
+			return $out;
+		}
+		$miss  = array_values( $miss );
+		$found = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- One query for the page's products; cached below.
+			$wpdb->prepare(
+				"SELECT tr.object_id, tt.taxonomy, tt.term_id FROM {$wpdb->term_relationships} tr INNER JOIN {$wpdb->term_taxonomy} tt ON tr.term_taxonomy_id = tt.term_taxonomy_id WHERE tr.object_id IN (" . implode( ',', array_fill( 0, count( $miss ), '%d' ) ) . ') AND tt.taxonomy IN (' . implode( ',', array_fill( 0, count( $taxonomies ), '%s' ) ) . ')', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders built above.
+				array_merge( $miss, $taxonomies )
+			)
+		);
+		foreach ( (array) $found as $row ) {
+			$out[ (int) $row->object_id ][] = array( (string) $row->taxonomy, (int) $row->term_id );
+		}
+		foreach ( $miss as $id ) {
+			wp_cache_set( $id . ':' . $stamp, $out[ $id ], 'perfmto_terms' );
+		}
+		return $out;
+	}
+
+	/**
+	 * A product's pairs from the term relationships WordPress has cached, or null when any taxonomy is missing.
+	 *
+	 * @param int      $id         Product id.
+	 * @param string[] $taxonomies Taxonomies to read.
+	 * @return array<int,array{0:string,1:int}>|null
+	 */
+	private static function from_core_cache( int $id, array $taxonomies ): ?array {
+		$pairs = array();
+		foreach ( $taxonomies as $taxonomy ) {
+			$ids = wp_cache_get( $id, "{$taxonomy}_relationships" );
+			if ( ! is_array( $ids ) ) {
+				return null;
+			}
+			foreach ( $ids as $term_id ) {
+				$pairs[] = array( $taxonomy, (int) $term_id );
+			}
+		}
+		return $pairs;
 	}
 
 	/**

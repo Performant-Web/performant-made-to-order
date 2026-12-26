@@ -60,6 +60,70 @@ class LargeFixture extends Fixture {
 	}
 
 	/**
+	 * Add the 500 term rules of the v0.2 large runs (SPEC §12): 200 tags, 100 shipping classes and
+	 * 200 terms of one global attribute. The shelf, the oak table and the cushion carry some of each,
+	 * so a product's rule is chosen among many.
+	 *
+	 * @param array<string,int> $ids The ids create() returned.
+	 * @return array<string,int[]> The new term ids by kind: tag, shipping_class, attribute.
+	 */
+	public static function add_term_rules( array $ids ): array {
+		if ( ! taxonomy_exists( 'pa_finish' ) ) {
+			wc_create_attribute( array( 'name' => 'Finish', 'slug' => 'finish' ) );
+			register_taxonomy( 'pa_finish', 'product' );
+		}
+		$kinds = array(
+			'tag'            => array( 'product_tag', 200 ),
+			'shipping_class' => array( 'product_shipping_class', 100 ),
+			'attribute'      => array( 'pa_finish', 200 ),
+		);
+		$map   = get_option( 'perfmto_category_rules', array() );
+		$out   = array();
+		foreach ( $kinds as $kind => $def ) {
+			$out[ $kind ] = array();
+			for ( $i = 1; $i <= $def[1]; $i++ ) {
+				$term = wp_insert_term( 'Large ' . $kind . ' ' . $i, $def[0] );
+				if ( ! is_array( $term ) ) {
+					continue;
+				}
+				$out[ $kind ][]                               = (int) $term['term_id'];
+				$map[ $kind . ':' . (int) $term['term_id'] ] = array(
+					'from' => 1 + ( $i % 20 ),
+					'to'   => 21 + ( $i % 20 ),
+					'when' => 'always',
+				);
+			}
+		}
+		update_option( 'perfmto_category_rules', $map, false );
+		CategoryRules::reset_cache();
+
+		foreach ( array( 'walnut_shelf', 'oak_table', 'linen_cushion' ) as $key ) {
+			self::assign_terms( wc_get_product( $ids[ $key ] ), $out );
+		}
+		return $out;
+	}
+
+	/**
+	 * Give a product 20 of the new tags, one shipping class and 20 attribute terms.
+	 *
+	 * @param \WC_Product        $product The product.
+	 * @param array<string,int[]> $terms   What add_term_rules() made.
+	 */
+	public static function assign_terms( \WC_Product $product, array $terms ): void {
+		$product->set_tag_ids( array_slice( $terms['tag'], 0, 20 ) );
+		$product->set_shipping_class_id( $terms['shipping_class'][0] );
+		$attributes = $product->get_attributes();
+		$attribute  = new \WC_Product_Attribute();
+		$attribute->set_id( wc_attribute_taxonomy_id_by_name( 'pa_finish' ) );
+		$attribute->set_name( 'pa_finish' );
+		$attribute->set_options( array_slice( $terms['attribute'], 0, 20 ) );
+		$attribute->set_visible( true );
+		$attributes['pa_finish'] = $attribute;
+		$product->set_attributes( $attributes );
+		$product->save();
+	}
+
+	/**
 	 * The lines of a 50-item cart, in the shape woocommerce_get_item_data takes.
 	 *
 	 * @param array<string,int> $ids The ids create() returned.

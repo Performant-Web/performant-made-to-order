@@ -149,6 +149,23 @@ class TermRulesTest extends \WP_UnitTestCase {
 		$this->assertArrayHasKey( 'tag:' . $this->ids['handmade'], $this->map() );
 	}
 
+	public function test_cached_terms_follow_a_tag_change_without_clearing_the_post_cache() {
+		$tag = $this->ids['handmade'];
+		$this->post( $tag, 'product_tag', '6', '6' );
+		$product = wc_get_product( $this->ids['gift_card'] );
+
+		wp_set_object_terms( $product->get_id(), array( $tag ), 'product_tag' );
+		$this->assertSame( 'tag:' . $tag, TermRules::rule_for( $product )['source'] );
+		// Drop WordPress's own copy so the next read has to use ours, as a later request would.
+		wp_cache_delete( $product->get_id(), 'product_tag_relationships' );
+		$this->assertSame( 'tag:' . $tag, TermRules::rule_for( $product )['source'] );
+
+		wp_set_object_terms( $product->get_id(), array(), 'product_tag' );
+		$this->assertNull( TermRules::rule_for( $product ) );
+		wp_set_object_terms( $product->get_id(), array( $tag ), 'product_tag' );
+		$this->assertSame( 'tag:' . $tag, TermRules::rule_for( $product )['source'] );
+	}
+
 	public function test_delete_drops_the_key() {
 		$this->post( $this->ids['handmade'], 'product_tag', '3', '4' );
 		wp_delete_term( $this->ids['handmade'], 'product_tag' );

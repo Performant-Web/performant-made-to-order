@@ -8,6 +8,7 @@
 namespace Performant\MadeToOrder\Front;
 
 use Performant\MadeToOrder\Settings;
+use Performant\MadeToOrder\TermRules;
 use WC_Product;
 
 /**
@@ -39,6 +40,7 @@ class ArchiveLine {
 		}
 		$ids = array_map( 'intval', wp_list_pluck( $wp_query->posts, 'ID' ) );
 		update_object_term_cache( $ids, 'product' );
+		TermRules::prime( $ids );
 		self::prime_meta( $ids );
 	}
 

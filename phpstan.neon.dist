@@ -10,6 +10,8 @@ parameters:
 		- src
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
+	scanFiles:
+		- tests/phpstan-stubs/woocommerce-blocks-integrations.php
 	# WooCommerce's classes are not analysable here (no stubs, no new dependency): Rules reads them at runtime.
 	ignoreErrors:
 		-

@@ -45,6 +45,13 @@ class ItemData {
 	private static bool $primed = false;
 
 	/**
+	 * This request's estimates, by cart item key and quantity, so the whole-order row reuses them (F10).
+	 *
+	 * @var array<string,array{rule:array<string,mixed>,day_zero:string,earliest:string,latest:string}|null>
+	 */
+	private static array $estimates = array();
+
+	/**
 	 * Hook the entry.
 	 */
 	public static function register(): void {
@@ -55,9 +62,10 @@ class ItemData {
 	 * Forget the request's moment (tests).
 	 */
 	public static function reset(): void {
-		self::$now     = null;
-		self::$matcher = null;
-		self::$primed  = false;
+		self::$now       = null;
+		self::$matcher   = null;
+		self::$primed    = false;
+		self::$estimates = array();
 	}
 
 	/**
@@ -71,9 +79,7 @@ class ItemData {
 		if ( ! is_array( $item_data ) || ! is_array( $cart_item ) || ! ( $cart_item['data'] ?? null ) instanceof WC_Product || ! self::in_context() ) {
 			return $item_data;
 		}
-		self::prime_terms();
-		self::$now ??= Plugin::now();
-		$estimate    = self::estimate( $cart_item['data'], (int) ( $cart_item['quantity'] ?? 1 ), self::$now, true );
+		$estimate = self::for_item( $cart_item );
 		if ( null === $estimate ) {
 			return $item_data;
 		}
@@ -86,6 +92,50 @@ class ItemData {
 			'raw_key' => 'perfmto_estimate',
 		);
 		return $item_data;
+	}
+
+	/**
+	 * The estimate of every cart item that has one, worked out once per request with the items' entries (F10).
+	 * Call it only in context (see in_context()): it reads the cart.
+	 *
+	 * @return array<string,array{rule:array<string,mixed>,day_zero:string,earliest:string,latest:string}> By cart item key.
+	 */
+	public static function estimates_for_cart(): array {
+		$cart = function_exists( 'WC' ) && WC()->cart ? WC()->cart->get_cart() : array();
+		$out  = array();
+		foreach ( $cart as $key => $item ) {
+			if ( ! is_array( $item ) || ! ( $item['data'] ?? null ) instanceof WC_Product ) {
+				continue;
+			}
+			$item['key'] ??= (string) $key;
+			$estimate      = self::for_item( $item );
+			if ( null !== $estimate ) {
+				$out[ (string) $key ] = $estimate;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * One cart item's estimate, from this request's moment, remembered by its key and quantity.
+	 *
+	 * @param array<string,mixed> $cart_item The cart item; its data is a WC_Product.
+	 * @return array{rule:array<string,mixed>,day_zero:string,earliest:string,latest:string}|null
+	 */
+	private static function for_item( array $cart_item ): ?array {
+		$product  = $cart_item['data'];
+		$quantity = (int) ( $cart_item['quantity'] ?? 1 );
+		$memo     = isset( $cart_item['key'] ) && is_string( $cart_item['key'] ) ? $cart_item['key'] . ':' . $quantity : null;
+		if ( null !== $memo && array_key_exists( $memo, self::$estimates ) ) {
+			return self::$estimates[ $memo ];
+		}
+		self::prime_terms();
+		self::$now ??= Plugin::now();
+		$estimate    = $product instanceof WC_Product ? self::estimate( $product, $quantity, self::$now, true ) : null;
+		if ( null !== $memo ) {
+			self::$estimates[ $memo ] = $estimate;
+		}
+		return $estimate;
 	}
 
 	/**

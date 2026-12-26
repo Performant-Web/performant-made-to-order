@@ -64,6 +64,7 @@ Deleting the plugin removes its settings, closed dates, category and product mak
 * In development.
 * The status line, `wp performant-mto rules` and Copy diagnostics count tag, shipping class and attribute making times as well as products, variations and categories.
 * Settings → "Show on shop and category pages" and "Show one date for the whole order in the cart and checkout", both off by default. Upgrading from 0.1 keeps every setting as it was.
+* With "Show one date for the whole order in the cart and checkout" on and two or more made-to-order items in the cart, the classic cart and checkout show "Estimated ready to ship (all made-to-order items)" with the latest of the items' dates, just before the Total. The Store API cart response carries the same label and value for the Cart and Checkout blocks.
 
 = 0.1.0 =
 * In development.

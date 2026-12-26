@@ -57,6 +57,7 @@ final class Plugin {
 		CategoryRules::register();
 		TermRules::register();
 		Cart\ItemData::register();
+		Cart\OrderLine::register();
 		Order\Recorder::register();
 		Order\Display::register();
 

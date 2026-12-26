@@ -113,7 +113,7 @@ final class QuickEdit {
 	public static function save_quick( $product ): void {
 		$in = self::posted();
 		if ( self::editable( $product ) && in_array( $in['mode'], array( 'inherit', 'own', 'off' ), true ) ) {
-			self::store( $product, $in['mode'], $in );
+			self::store( $product, $in['mode'], 'own' === $in['mode'] ? self::keep_stored( $product, $in ) : $in );
 		}
 	}
 
@@ -133,16 +133,38 @@ final class QuickEdit {
 			if ( 'own' !== $product->get_meta( ProductFields::META['mode'] ) ) {
 				return;
 			}
-			foreach ( array( 'from', 'to', 'when' ) as $key ) {
-				if ( '' === $in[ $key ] ) {
-					$in[ $key ] = (string) $product->get_meta( ProductFields::META[ $key ] );
-				}
-			}
 			$mode = 'own';
+		}
+		if ( 'own' === $mode ) {
+			$in = self::keep_stored( $product, $in );
 		}
 		if ( in_array( $mode, array( 'inherit', 'own', 'off' ), true ) ) {
 			self::store( $product, $mode, $in );
 		}
+	}
+
+	/**
+	 * A blank field means no change: take the stored value when the product's stored mode is own. A blank "to" is kept
+	 * only if it is not below the new "from"; otherwise F1's blank-to rule (to = from) applies.
+	 *
+	 * @param WC_Product           $product The product.
+	 * @param array<string,string> $in      The posted values.
+	 * @return array<string,string>
+	 */
+	private static function keep_stored( WC_Product $product, array $in ): array {
+		if ( 'own' !== $product->get_meta( ProductFields::META['mode'] ) ) {
+			return $in;
+		}
+		$stored = static fn( string $key ): string => (string) $product->get_meta( ProductFields::META[ $key ] );
+		foreach ( array( 'from', 'when' ) as $key ) {
+			if ( '' === $in[ $key ] ) {
+				$in[ $key ] = $stored( $key );
+			}
+		}
+		if ( '' === $in['to'] && is_numeric( $in['from'] ) && (int) $stored( 'to' ) >= (int) $in['from'] ) {
+			$in['to'] = $stored( 'to' );
+		}
+		return $in;
 	}
 
 	/**

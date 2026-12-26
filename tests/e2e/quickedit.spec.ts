@@ -53,6 +53,25 @@ test.describe( 'Quick edit and bulk edit', () => {
 		}
 	} );
 
+	test( 'Bulk Edit works without our script', async ( { admin, page } ) => {
+		await page.route( '**/quick-edit/index.js*', ( route ) => route.abort() );
+		const three = [ make( 'Bulk ns A' ), make( 'Bulk ns B' ), make( 'Bulk ns C' ) ];
+		await admin.visitAdminPage( 'edit.php', 'post_type=product&s=Bulk+ns' );
+		for ( const id of three ) {
+			await page.locator( `#cb-select-${ id }` ).check();
+		}
+		await page.locator( '#bulk-action-selector-top' ).selectOption( 'edit' );
+		await page.locator( '#doaction' ).click();
+		const bulk = page.locator( '#bulk-edit' );
+		await bulk.locator( '[name=perfmto_mode]' ).selectOption( 'own' );
+		await bulk.locator( '[name=perfmto_from]' ).fill( '4' );
+		await bulk.locator( '#bulk_edit' ).click();
+		await expect( page.locator( '#message' ) ).toBeVisible();
+		for ( const id of three ) {
+			expect( testsCli( `wp post meta get ${ id } _perfmto_from` ).trim() ).toBe( '4' );
+		}
+	} );
+
 	test( 'the script loads on the Products list only', async ( { admin, page } ) => {
 		make( 'Script probe' ); // WooCommerce sends an empty list to its setup screen.
 		await admin.visitAdminPage( 'edit.php', 'post_type=product' );

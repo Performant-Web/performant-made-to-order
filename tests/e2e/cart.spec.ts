@@ -164,4 +164,60 @@ test.describe( 'The whole-order row in the classic cart and checkout', () => {
 		await expect( page.locator( '.woocommerce-checkout-review-order-table' ) ).toBeVisible();
 		await expect( page.locator( 'tr.perfmto-order-line' ) ).toHaveCount( 0 );
 	} );
+
+	// A logged-out shopper: the admin's cart is kept server-side between tests and would hold the items above.
+	test.describe( 'in the blocks', () => {
+		test.use( { storageState: { cookies: [], origins: [] } } );
+		let coming_soon = '';
+
+		// A fresh install shows logged-out visitors a "coming soon" page.
+		test.beforeAll( () => {
+			coming_soon = testsCli( 'wp option get woocommerce_coming_soon || true' ).trim();
+			testsCli( 'wp option update woocommerce_coming_soon no' );
+		} );
+
+		test.afterAll( () => {
+			testsCli( coming_soon ? `wp option update woocommerce_coming_soon "${ coming_soon }"` : 'wp option delete woocommerce_coming_soon' );
+		} );
+
+		test( 'the Cart and Checkout blocks show the row; one item or the setting off, none and no script', async ( { page } ) => {
+			const [ oak, walnut ] = ids;
+			const SCRIPT = 'assets/cart-order-line/index.js';
+			const scripts: string[] = [];
+			page.on( 'request', ( request ) => {
+				if ( request.url().includes( SCRIPT ) ) {
+					scripts.push( request.url() );
+				}
+			} );
+
+			set_order_line( true );
+			await page.goto( `/?add-to-cart=${ oak }` );
+			// The Oak table alone: the blocks load, with no row.
+			for ( const path of [ '/cart/', '/checkout/' ] ) {
+				await page.goto( path );
+				await expect( page.locator( '.wc-block-components-totals-footer-item' ).first() ).toBeVisible();
+				await expect( page.locator( '.perfmto-order-line' ) ).toHaveCount( 0 );
+			}
+
+			await page.goto( `/?add-to-cart=${ walnut }` );
+			for ( const path of [ '/cart/', '/checkout/' ] ) {
+				await page.goto( path );
+				const row = page.locator( '.perfmto-order-line' );
+				await expect( row.locator( '.wc-block-components-totals-item__label' ) ).toHaveText( ORDER_LABEL );
+				await expect( row.locator( '.wc-block-components-totals-item__value' ) ).toHaveText( 'February 3, 2027' );
+				await expect( row ).toHaveCount( 1 );
+			}
+			expect( scripts.length ).toBeGreaterThan( 0 );
+
+			set_order_line( false );
+			scripts.length = 0;
+			for ( const path of [ '/cart/', '/checkout/' ] ) {
+				const response = await page.goto( path );
+				await expect( page.locator( '.wc-block-components-totals-footer-item' ).first() ).toBeVisible();
+				expect( await response!.text() ).not.toContain( 'cart-order-line' );
+				await expect( page.locator( '.perfmto-order-line' ) ).toHaveCount( 0 );
+			}
+			expect( scripts ).toEqual( [] );
+		} );
+	} );
 } );

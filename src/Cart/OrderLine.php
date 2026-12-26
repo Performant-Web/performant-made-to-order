@@ -7,6 +7,8 @@
 
 namespace Performant\MadeToOrder\Cart;
 
+use Automattic\WooCommerce\Blocks\Integrations\IntegrationInterface;
+use Automattic\WooCommerce\Blocks\Integrations\IntegrationRegistry;
 use Automattic\WooCommerce\StoreApi\Schemas\V1\CartSchema;
 use Performant\MadeToOrder\Settings;
 use Performant\MadeToOrder\Wording;
@@ -14,13 +16,19 @@ use Performant\MadeToOrder\Wording;
 /**
  * Prints the row in the classic totals tables and gives the Store API cart response the same label and value.
  * The date is the latest of the items' "to" dates, from the estimates ItemData already worked out.
+ * As a block integration it hands the Cart and Checkout blocks the small script that shows that data.
  */
-class OrderLine {
+class OrderLine implements IntegrationInterface {
 
 	/**
 	 * The Store API extension namespace the block script reads.
 	 */
 	const STORE_API_NAMESPACE = 'performant-mto';
+
+	/**
+	 * The block script's handle.
+	 */
+	const SCRIPT_HANDLE = 'perfmto-cart-order-line';
 
 	/**
 	 * Hook the classic rows and the Store API data.
@@ -35,6 +43,75 @@ class OrderLine {
 		} else {
 			add_action( 'woocommerce_blocks_loaded', array( self::class, 'register_store_api' ) );
 		}
+
+		// Each block's registry is built with its block type; the script loads only where the block renders.
+		add_action( 'woocommerce_blocks_cart_block_registration', array( self::class, 'register_integration' ) );
+		add_action( 'woocommerce_blocks_checkout_block_registration', array( self::class, 'register_integration' ) );
+	}
+
+	/**
+	 * Give a Cart or Checkout block the script, only while the setting is on (§10: no script while off).
+	 *
+	 * @param IntegrationRegistry $registry The block's integration registry.
+	 */
+	public static function register_integration( IntegrationRegistry $registry ): void {
+		if ( empty( Settings::get()['show_order_line'] ) ) {
+			return;
+		}
+		if ( ! $registry->is_registered( self::STORE_API_NAMESPACE ) ) {
+			$registry->register( new self() );
+		}
+	}
+
+	/**
+	 * The integration's name (IntegrationInterface).
+	 */
+	public function get_name(): string {
+		return self::STORE_API_NAMESPACE;
+	}
+
+	/**
+	 * Register the script; the block's own script lists it as a dependency, so it loads with the block only.
+	 */
+	public function initialize(): void {
+		if ( wp_script_is( self::SCRIPT_HANDLE, 'registered' ) ) {
+			return;
+		}
+		$asset = include PERFMTO_DIR . '/assets/cart-order-line/index.asset.php';
+		/**
+		 * The plugin's own URL for the script, never empty.
+		 *
+		 * @var non-empty-string $src
+		 */
+		$src = plugins_url( 'assets/cart-order-line/index.js', PERFMTO_FILE );
+		wp_register_script( self::SCRIPT_HANDLE, $src, $asset['dependencies'], $asset['version'], true );
+	}
+
+	/**
+	 * The front-end script handles (IntegrationInterface).
+	 *
+	 * @return string[]
+	 */
+	public function get_script_handles(): array {
+		return array( self::SCRIPT_HANDLE );
+	}
+
+	/**
+	 * No editor script: the editor's preview cart has no estimates (IntegrationInterface).
+	 *
+	 * @return string[]
+	 */
+	public function get_editor_script_handles(): array {
+		return array();
+	}
+
+	/**
+	 * No script data: the script reads only the Store API answer the blocks already hold (IntegrationInterface).
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_script_data(): array {
+		return array();
 	}
 
 	/**

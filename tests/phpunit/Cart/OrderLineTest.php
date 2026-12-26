@@ -7,6 +7,7 @@
 
 namespace Performant\MadeToOrder\Tests;
 
+use Automattic\WooCommerce\Blocks\Integrations\IntegrationRegistry;
 use Performant\MadeToOrder\Cart\ItemData;
 use Performant\MadeToOrder\Cart\OrderLine;
 use Performant\MadeToOrder\ClosedDates;
@@ -208,5 +209,47 @@ class OrderLineTest extends \WP_UnitTestCase {
 		$this->assertStringContainsString( 'Oak table', $html );
 		$this->assertStringNotContainsString( 'all made-to-order items', $html );
 		$this->assertNull( OrderLine::row() );
+	}
+
+	/**
+	 * Fire one block's registration hook on a fresh registry, as WooCommerce does when it builds the block type.
+	 *
+	 * @param string $block 'cart' or 'checkout'.
+	 */
+	private function block_registry( string $block ): IntegrationRegistry {
+		$registry = new IntegrationRegistry();
+		$registry->initialize( $block . '_block' );
+		return $registry;
+	}
+
+	/**
+	 * SPEC §10 v0.2: the block script is under 3 KB gzipped.
+	 */
+	public function test_block_script_is_under_3kb_gzipped() {
+		$js = file_get_contents( dirname( __DIR__, 3 ) . '/assets/cart-order-line/index.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertNotEmpty( $js );
+		$this->assertLessThan( 3072, strlen( (string) gzencode( (string) $js ) ) );
+	}
+
+	public function test_setting_on_registers_the_script_with_the_cart_and_checkout_blocks() {
+		foreach ( array( 'cart', 'checkout' ) as $block ) {
+			$registry = $this->block_registry( $block );
+			$this->assertSame( array( OrderLine::SCRIPT_HANDLE ), array_values( $registry->get_all_registered_script_handles() ), $block );
+			$this->assertSame( array(), $registry->get_all_registered_editor_script_handles(), $block );
+			$this->assertSame( array(), $registry->get_all_registered_script_data(), $block );
+			$this->assertTrue( wp_script_is( OrderLine::SCRIPT_HANDLE, 'registered' ), $block );
+			$this->assertFalse( wp_script_is( OrderLine::SCRIPT_HANDLE, 'enqueued' ), $block );
+			$this->assertContains( 'wc-blocks-checkout', wp_scripts()->registered[ OrderLine::SCRIPT_HANDLE ]->deps );
+			wp_deregister_script( OrderLine::SCRIPT_HANDLE );
+		}
+	}
+
+	public function test_setting_off_registers_no_script() {
+		Settings::set( 'show_order_line', false );
+		foreach ( array( 'cart', 'checkout' ) as $block ) {
+			$registry = $this->block_registry( $block );
+			$this->assertSame( array(), $registry->get_all_registered(), $block );
+			$this->assertFalse( wp_script_is( OrderLine::SCRIPT_HANDLE, 'registered' ), $block );
+		}
 	}
 }

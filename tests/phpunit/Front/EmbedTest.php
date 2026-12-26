@@ -104,4 +104,32 @@ class EmbedTest extends \WP_UnitTestCase {
 	public function test_other_structured_data_class_is_not_skipped() {
 		$this->assertSame( self::SENTENCE, ( new Other_Structured_Data() )->run( $this->ids['oak_table'] ) );
 	}
+
+	/**
+	 * A block with a product's loop context.
+	 *
+	 * @param int $id Product id.
+	 */
+	private function loop_block( int $id ): string {
+		$block = new \WP_Block(
+			array( 'blockName' => 'performant/made-to-order' ),
+			array(
+				'postId'   => $id,
+				'postType' => 'product',
+			)
+		);
+		return $block->render();
+	}
+
+	public function test_block_in_a_loop_follows_archive_rules() {
+		$this->go_to( home_url( '/?post_type=product' ) );
+		$this->assertSame( '', $this->loop_block( $this->ids['linen_cushion'] ) );
+		$this->assertSame( self::SENTENCE, $this->loop_block( $this->ids['oak_table'] ) );
+		$this->assertSame( '', $this->loop_block( $this->ids['oak_table'] ) );
+	}
+
+	public function test_block_on_the_variable_products_own_page_is_unchanged() {
+		$this->go_to( get_permalink( $this->ids['linen_cushion'] ) );
+		$this->assertNotSame( '', $this->loop_block( $this->ids['linen_cushion'] ) );
+	}
 }

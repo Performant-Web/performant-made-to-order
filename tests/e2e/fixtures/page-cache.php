@@ -1,6 +1,6 @@
 <?php
 /**
- * Test-only page-cache stand-in (SPEC §12): stores the first logged-out response for a product page and serves
+ * Test-only page-cache stand-in (SPEC §12): stores the first logged-out response for a product, shop or product-category page and serves
  * that copy to later logged-out requests, as a page cache would. Nothing goes in the database.
  *
  * tests/e2e/utils/lab.ts copies this file into the tests site's wp-content/mu-plugins and removes it, with the
@@ -14,7 +14,7 @@ add_action(
 	'template_redirect',
 	static function () {
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? (string) $_SERVER['REQUEST_METHOD'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- test fixture; compared, not used.
-		if ( 'GET' !== $method || is_user_logged_in() || ! is_singular( 'product' ) ) {
+		if ( 'GET' !== $method || is_user_logged_in() || ! ( is_singular( 'product' ) || is_post_type_archive( 'product' ) || is_tax( get_object_taxonomies( 'product' ) ) ) ) {
 			return;
 		}
 

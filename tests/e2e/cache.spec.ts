@@ -1,6 +1,6 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from './utils/debug-log';
-import { LAB_HEADER, labClock, labPageCache } from './utils/lab';
+import { LAB_HEADER, classicTheme, labClock, labPageCache } from './utils/lab';
 
 // SPEC §6 Must never 4: no date on a page a page cache may keep, and a cached copy stays true a day later.
 // Logged out, with the page-cache stand-in and the lab clock on.
@@ -98,5 +98,28 @@ test.describe( 'Page cache', () => {
 		expect( fresh?.headers()[ 'x-lab-cache' ] ).toBeUndefined();
 		await expect( line ).toHaveText( SENTENCE );
 		labPageCache( 'on' );
+	} );
+
+	test( 'the shop page cached a day later holds no date and is still true', async ( { page } ) => {
+		// F11 on a classic theme: the sentence in each product of the main loop, working days only.
+		classicTheme( 'on' );
+		testsCli( `wp eval '$s = get_option( "perfmto_settings", array() ); $s["auto_place_archive"] = true; update_option( "perfmto_settings", $s );'` );
+		const oak = page.locator( 'li.product', { hasText: 'Oak table' } ).locator( 'p.perfmto-making-time' );
+		try {
+			await page.setExtraHTTPHeaders( at( '2027-01-13 10:00' ) );
+			const first = await page.goto( '/?post_type=product' );
+			expect( [ 'hit', 'miss' ] ).toContain( first?.headers()[ 'x-lab-cache' ] );
+			await expect( oak ).toHaveText( SENTENCE );
+
+			await page.setExtraHTTPHeaders( at( '2027-01-14 10:00' ) );
+			const cached = await page.goto( '/?post_type=product' );
+			expect( cached?.headers()[ 'x-lab-cache' ] ).toBe( 'hit' );
+			await expect( oak ).toHaveText( SENTENCE );
+			const text = await page.locator( 'body' ).innerText();
+			expect( text ).not.toMatch( LONG_DATE );
+			expect( text ).not.toMatch( ISO_DATE );
+		} finally {
+			classicTheme( 'off', 'twentytwentyfive' );
+		}
 	} );
 } );

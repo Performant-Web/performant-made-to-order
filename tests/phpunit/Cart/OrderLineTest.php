@@ -173,6 +173,48 @@ class OrderLineTest extends \WP_UnitTestCase {
 	}
 
 	/**
+	 * Replace the clock for the rest of the test.
+	 *
+	 * @param string $when A date and time in the store's zone.
+	 */
+	private function pin( string $when ): void {
+		remove_all_filters( 'perfmto_now' );
+		add_filter( 'perfmto_now', static fn() => new \DateTimeImmutable( $when, wp_timezone() ) );
+	}
+
+	/**
+	 * SPEC §8 F10: the cut-off is read once per request, so the row and the Store API agree, and a new request moves on.
+	 */
+	public function test_the_cut_off_is_read_once_per_request() {
+		Settings::set( 'cutoff', '14:00' );
+		$this->pin( '2027-01-13 13:59' );
+		$this->cart( 'oak_table', 'walnut_shelf' );
+		$_GET['wc-ajax'] = 'update_order_review';
+
+		$before = OrderLine::row();
+		$this->assertNotNull( $before );
+		$api = $this->store_api_extensions()[ OrderLine::STORE_API_NAMESPACE ]['value'] ?? null;
+		$this->assertSame( $before['value'], $api );
+
+		// The same request: moving the clock past the cut-off changes nothing.
+		$this->pin( '2027-01-13 14:01' );
+		$this->assertSame( $before, OrderLine::row() );
+
+		// A new request reads the clock again: past the cut-off, the row moves on.
+		ItemData::reset();
+		$after = OrderLine::row();
+		$this->assertNotSame( $before['value'], $after['value'] );
+
+		$now    = new \DateTimeImmutable( '2027-01-13 14:01', wp_timezone() );
+		$latest = array();
+		foreach ( array( 'oak_table', 'walnut_shelf' ) as $key ) {
+			$estimate = ItemData::estimate( wc_get_product( $this->ids[ $key ] ), 1, $now, false );
+			$latest[] = $estimate['latest'];
+		}
+		$this->assertSame( \Performant\MadeToOrder\Wording::date( max( $latest ) ), $after['value'] );
+	}
+
+	/**
 	 * SPEC §10 v0.2: the whole-order row adds no query over the items' entries, with 1 item and with 50.
 	 */
 	public function test_the_row_adds_no_query_for_one_and_fifty_items() {

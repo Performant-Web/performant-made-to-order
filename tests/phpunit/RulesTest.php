@@ -268,9 +268,14 @@ class RulesTest extends \WP_UnitTestCase {
 		$this->expect( $this->rule( 'gift_card' ), 8, 9, 'tag:' . $tag );
 	}
 
-	public function test_attribute_term_rule() {
-		$term = $this->ids['lacquer'];
-		$prod = $this->product( 'gift_card' );
+	/**
+	 * Give a product the global attribute Finish with one of its terms.
+	 *
+	 * @param string $key  Fixture key of the product.
+	 * @param int    $term Term id of the Finish term.
+	 */
+	private function give_finish( string $key, int $term ): void {
+		$prod = $this->product( $key );
 		$a    = new \WC_Product_Attribute();
 		$a->set_id( (int) wc_attribute_taxonomy_id_by_name( 'pa_finish' ) );
 		$a->set_name( 'pa_finish' );
@@ -280,9 +285,61 @@ class RulesTest extends \WP_UnitTestCase {
 		$prod->save();
 		wp_set_object_terms( $prod->get_id(), array( $term ), 'pa_finish' );
 		clean_post_cache( $prod->get_id() );
+	}
+
+	public function test_attribute_term_rule() {
+		$term = $this->ids['lacquer'];
+		$this->give_finish( 'gift_card', $term );
 
 		$this->term_rule( 'attribute', $term, 12, 12 );
 		$this->expect( $this->rule( 'gift_card' ), 12, 12, 'attribute:' . $term );
+	}
+
+	public function test_tag_then_shipping_class_then_attribute_with_the_same_rule() {
+		$tag   = $this->ids['handmade'];
+		$class = $this->ids['bulky'];
+		$term  = $this->ids['lacquer'];
+		$this->give_finish( 'gift_card', $term );
+		$this->assign( 'gift_card', 'product_tag', $tag );
+		$this->assign( 'gift_card', 'product_shipping_class', $class );
+
+		$this->term_rule( 'tag', $tag, 8, 9 );
+		$this->term_rule( 'shipping_class', $class, 8, 9 );
+		$this->term_rule( 'attribute', $term, 8, 9 );
+		$this->expect( $this->rule( 'gift_card' ), 8, 9, 'tag:' . $tag );
+
+		wp_set_object_terms( $this->ids['gift_card'], array(), 'product_tag' );
+		clean_post_cache( $this->ids['gift_card'] );
+		$this->expect( $this->rule( 'gift_card' ), 8, 9, 'shipping_class:' . $class );
+	}
+
+	public function test_one_term_id_under_two_kinds_is_told_apart_by_its_prefix() {
+		$tag = $this->ids['handmade'];
+
+		$map = get_option( 'perfmto_category_rules' );
+
+		$map[ "tag:{$tag}" ] = array(
+			'from' => 3,
+			'to'   => 3,
+			'when' => 'always',
+		);
+
+		$map[ "attribute:{$tag}" ] = array(
+			'from' => 9,
+			'to'   => 9,
+			'when' => 'always',
+		);
+
+		\Performant\MadeToOrder\CategoryRules::write( $map );
+
+		$this->assign( 'gift_card', 'product_tag', $tag );
+		$this->expect( $this->rule( 'gift_card' ), 3, 3, 'tag:' . $tag );
+
+		// A product with no tag and no Finish gets neither entry.
+		$plain = new \WC_Product_Simple();
+		$plain->set_name( 'Plain card' );
+		$plain->save();
+		$this->assertNull( Rules::for_product( wc_get_product( $plain->get_id() ), 1 ) );
 	}
 
 	public function test_sample_off_beats_terms_and_lost_term_gives_none() {

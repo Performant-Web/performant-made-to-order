@@ -323,6 +323,36 @@ class QuickEditTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test a bulk edit of 200 products sets each one, saved through its own product object (SPEC §12).
+	 *
+	 * @dataProvider stores
+	 *
+	 * @param string $hpos HPOS setting.
+	 */
+	public function test_bulk_edit_of_200_products_sets_each_one( string $hpos ): void {
+		OverdueTest::use_store( $hpos );
+		$ids = array();
+		for ( $i = 0; $i < 200; $i++ ) {
+			$ids[] = $this->simple( 'Item ' . $i )->get_id();
+		}
+		$this->post(
+			array(
+				'mode' => 'own',
+				'from' => '4',
+				'to'   => '',
+				'when' => '',
+			)
+		);
+		// WordPress's bulk save calls the hook once per product on the page, each with its own product object.
+		foreach ( $ids as $id ) {
+			QuickEdit::save_bulk( wc_get_product( $id ) );
+		}
+		foreach ( $ids as $id ) {
+			$this->assertSame( array( 'own', '4', '4', 'always' ), $this->meta( $id ), "product {$id}" );
+		}
+	}
+
+	/**
 	 * Test the list adds no queries for twenty products.
 	 *
 	 * @dataProvider stores

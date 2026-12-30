@@ -1,6 +1,6 @@
 <?php
 /**
- * Making times on product tags and global attribute terms (SPEC §8 F9, §9).
+ * Making times on product tags, global attribute terms and brands (SPEC §8 F9, §9).
  *
  * Shipping classes have no term screen in WooCommerce (show_ui is false), so their form is not built;
  * the `shipping_class:` kind is still stored and counted (SPEC §15 question 10).
@@ -19,7 +19,7 @@ use WP_Error;
 class TermRules {
 
 	const MAX   = 500;
-	const TYPES = array( 'tag', 'shipping_class', 'attribute' );
+	const TYPES = array( 'tag', 'shipping_class', 'attribute', 'brand' );
 
 	/**
 	 * Hook once every taxonomy exists (the pa_ ones register on init).
@@ -70,6 +70,9 @@ class TermRules {
 		if ( 'product_shipping_class' === $taxonomy ) {
 			return "shipping_class:{$term_id}";
 		}
+		if ( 'product_brand' === $taxonomy ) {
+			return "brand:{$term_id}";
+		}
 		return str_starts_with( $taxonomy, 'pa_' ) ? "attribute:{$term_id}" : '';
 	}
 
@@ -90,7 +93,7 @@ class TermRules {
 
 		$map   = CategoryRules::map();
 		$best  = null;
-		$ranks = array_flip( self::taxonomies( $level ) );
+		$ranks = self::taxonomies( $level );
 		foreach ( TermLookup::rows( array( $id ) )[ $id ] as $row ) {
 			if ( ! isset( $ranks[ $row[0] ] ) ) {
 				continue;
@@ -133,17 +136,23 @@ class TermRules {
 	}
 
 	/**
-	 * The taxonomies to look in, in tie-break order: tags, shipping classes, then the product's global attributes.
+	 * The taxonomies to look in with their kind rank: tags, shipping classes, the product's global attributes, brands.
 	 *
 	 * @param WC_Product $level The product.
-	 * @return array<int,string> Rank (0 tag, 1 shipping class, 2 attribute) => taxonomy; attributes share rank 2.
+	 * @return array<string,int> Taxonomy => kind rank (0 tag, 1 shipping class, 2 attribute, 3 brand).
 	 */
 	private static function taxonomies( WC_Product $level ): array {
-		$out = array( 'product_tag', 'product_shipping_class' );
+		$out = array(
+			'product_tag'            => 0,
+			'product_shipping_class' => 1,
+		);
 		foreach ( array_keys( $level->get_attributes() ) as $name ) {
 			if ( is_string( $name ) && str_starts_with( $name, 'pa_' ) ) {
-				$out[] = $name;
+				$out[ $name ] = 2;
 			}
+		}
+		if ( taxonomy_exists( 'product_brand' ) ) {
+			$out['product_brand'] = 3;
 		}
 		return $out;
 	}
@@ -160,9 +169,7 @@ class TermRules {
 				return $a[ $field ] > $best[ $field ];
 			}
 		}
-		$kind_a = min( $a['rank'], 2 );
-		$kind_b = min( $best['rank'], 2 );
-		return $kind_a !== $kind_b ? $kind_a < $kind_b : $a['id'] < $best['id'];
+		return $a['rank'] !== $best['rank'] ? $a['rank'] < $best['rank'] : $a['id'] < $best['id'];
 	}
 
 	/**
@@ -222,7 +229,7 @@ class TermRules {
 		if ( null === $rule ) {
 			unset( $map[ $key ] );
 		} elseif ( ! isset( $map[ $key ] ) && self::count( $map ) >= self::MAX ) {
-			Settings::flash( 'term', $term_id, array( 'perfmto_from' => __( 'Up to 500 tags, shipping classes and attributes can have a making time.', 'performant-made-to-order-for-woocommerce' ) ) );
+			Settings::flash( 'term', $term_id, array( 'perfmto_from' => __( 'Up to 500 tags, shipping classes, attributes and brands can have a making time.', 'performant-made-to-order-for-woocommerce' ) ) );
 			return;
 		} else {
 			$map[ $key ] = $rule + array( 'when' => $when );
@@ -263,7 +270,7 @@ class TermRules {
 	}
 
 	/**
-	 * Every valid term rule, tags then shipping classes then attributes, each by term id ascending, for WP-CLI.
+	 * Every valid term rule, tags, shipping classes, attributes, then brands, each by term id ascending, for WP-CLI.
 	 *
 	 * @return array<int,array{type:string,id:int,name:string,from:int,to:int,when:string}>
 	 */
@@ -271,7 +278,7 @@ class TermRules {
 		$map = CategoryRules::map();
 		$out = array();
 		foreach ( array_keys( $map ) as $key ) {
-			if ( ! is_string( $key ) || ! preg_match( '/^(tag|shipping_class|attribute):(\d+)$/', $key, $parts ) ) {
+			if ( ! is_string( $key ) || ! preg_match( '/^(tag|shipping_class|attribute|brand):(\d+)$/', $key, $parts ) ) {
 				continue;
 			}
 			$entry = CategoryRules::valid( $map[ $key ] );

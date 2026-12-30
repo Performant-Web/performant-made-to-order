@@ -213,6 +213,56 @@ class LargeBudgetTest extends \WP_UnitTestCase {
 		$this->assertCount( 200, $terms['tag'] );
 	}
 
+	/**
+	 * Swap 50 of the tag rules for brand rules (still 500) and give the three products 20 brands.
+	 *
+	 * @param array<string,int[]> $terms What the fixture made.
+	 */
+	private function with_brands( array $terms ): array {
+		$map    = get_option( 'perfmto_category_rules' );
+		$brands = array();
+		for ( $i = 0; $i < 50; $i++ ) {
+			unset( $map[ 'tag:' . $terms['tag'][ 100 + $i ] ] );
+			$term                                  = wp_insert_term( 'Large brand ' . $i, 'product_brand' );
+			$brands[]                              = (int) $term['term_id'];
+			$map[ 'brand:' . (int) $term['term_id'] ] = array(
+				'from' => 1,
+				'to'   => 30 + $i,
+				'when' => 'always',
+			);
+		}
+		CategoryRules::write( $map );
+		$this->assertSame( 500, TermRules::count( get_option( 'perfmto_category_rules' ) ) );
+		foreach ( array( 'walnut_shelf', 'oak_table', 'linen_cushion', 'sofa', 'mug', 'gift_card' ) as $key ) {
+			wp_set_object_terms( $this->ids[ $key ], array_slice( $brands, 0, 20 ), 'product_brand' );
+		}
+		return $brands;
+	}
+
+	public function test_product_page_and_cart_with_brand_rules() {
+		$terms = $this->with_term_rules();
+		$this->with_brands( $terms );
+		$product = wc_get_product( $this->ids['gift_card'] );
+		$this->assertNotNull( Rules::for_product( $product, 1 ) );
+
+		ProductLine::reset();
+		$used = $this->ours_during( static fn() => ProductLine::html( $product ) );
+		$this->assertLessThanOrEqual( 2, $used, 'A simple product: 2 at most.' );
+
+		$GLOBALS['wp']->query_vars['rest_route'] = '/wc/store/v1/cart';
+		$lines                                   = $this->cart_of( 50 );
+		$used                                    = $this->ours_during(
+			static function () use ( $lines ) {
+				foreach ( $lines as $line ) {
+					apply_filters( 'woocommerce_get_item_data', array(), $line );
+				}
+				OrderLine::row();
+			}
+		);
+		WC()->cart->empty_cart();
+		$this->assertLessThanOrEqual( 3, $used, implode( "\n", $this->last ) );
+	}
+
 	public function test_product_page_with_term_rules() {
 		$terms = $this->with_term_rules();
 		// The shelf has a category rule and the cushion its own, so neither reads terms: use products whose only rule is a term's.

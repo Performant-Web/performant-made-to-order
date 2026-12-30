@@ -61,6 +61,10 @@ Deleting the plugin removes its settings, closed dates, category and product mak
 
 == Changelog ==
 
+= 0.3.0 =
+* In development.
+* Product brands (Products → Brands) can have a making time, like tags and attribute terms. The status line, `wp performant-mto rules` and Copy diagnostics count them.
+
 = 0.2.0 =
 * In development.
 * The status line, `wp performant-mto rules` and Copy diagnostics count tag, shipping class and attribute making times as well as products, variations and categories.

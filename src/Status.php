@@ -202,16 +202,16 @@ class Status {
 	}
 
 	/**
-	 * The green line's clause for term rules: ", 1 tag, shipping class or attribute" once one exists, else ''.
+	 * The green line's clause for term rules: ", 1 tag, shipping class, attribute or brand" once one exists, else ''.
 	 *
-	 * @param int $n How many tag, shipping class and attribute rules there are.
+	 * @param int $n How many tag, shipping class, attribute and brand rules there are.
 	 */
 	private static function terms_text( int $n ): string {
 		if ( $n < 1 ) {
 			return '';
 		}
-		/* translators: %s: a number of tag, shipping class or attribute rules (singular for one). */
-		return ', ' . sprintf( _n( '%s tag, shipping class or attribute', '%s tags, shipping classes and attributes', $n, 'performant-made-to-order-for-woocommerce' ), number_format_i18n( $n ) );
+		/* translators: %s: a number of tag, shipping class, attribute or brand rules (singular for one). */
+		return ', ' . sprintf( _n( '%s tag, shipping class, attribute or brand', '%s tags, shipping classes, attributes and brands', $n, 'performant-made-to-order-for-woocommerce' ), number_format_i18n( $n ) );
 	}
 
 	/**
@@ -316,7 +316,7 @@ class Status {
 			'keep_data'    => array( __( 'Keep data on uninstall', 'performant-made-to-order-for-woocommerce' ), $yes( Settings::keep_data() ) ),
 			'timezone'     => array( __( 'Time zone', 'performant-made-to-order-for-woocommerce' ), wp_timezone_string() ),
 			'closed'       => array( __( 'Closed dates', 'performant-made-to-order-for-woocommerce' ), $closed ),
-			'rules'        => array( __( 'Rules', 'performant-made-to-order-for-woocommerce' ), self::counted( $counts['products'], 'product', 'products' ) . ', ' . self::counted( $counts['variations'], 'variation', 'variations' ) . ', ' . self::counted( $counts['categories'], 'category', 'categories' ) . ', ' . self::counted( $counts['terms'], 'tag, shipping class or attribute', 'tags, shipping classes and attributes' ) ),
+			'rules'        => array( __( 'Rules', 'performant-made-to-order-for-woocommerce' ), self::counted( $counts['products'], 'product', 'products' ) . ', ' . self::counted( $counts['variations'], 'variation', 'variations' ) . ', ' . self::counted( $counts['categories'], 'category', 'categories' ) . ', ' . self::counted( $counts['terms'], 'tag, shipping class, attribute or brand', 'tags, shipping classes, attributes and brands' ) ),
 			'overdue'      => array( __( 'Overdue orders', 'performant-made-to-order-for-woocommerce' ), (string) self::overdue_total( $now ) ),
 			'hpos'         => array( __( 'HPOS', 'performant-made-to-order-for-woocommerce' ), class_exists( OrderUtil::class ) && OrderUtil::custom_orders_table_usage_is_enabled() ? 'on' : 'off' ),
 			'cart_blocks'  => array( __( 'Cart page uses blocks', 'performant-made-to-order-for-woocommerce' ), $yes( self::page_has_block( $pages, 'cart', 'woocommerce/cart' ) ) ),

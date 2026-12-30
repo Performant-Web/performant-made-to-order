@@ -150,7 +150,49 @@ class StatusTest extends WP_UnitTestCase {
 		$header = Status::header( $now );
 
 		$this->assertSame( 'green', $header['colour'] );
-		$this->assertSame( 'Making times are set on 0 products, 0 variations and 0 categories, 1 tag, shipping class or attribute.', $header['text'] );
+		$this->assertSame( 'Making times are set on 0 products, 0 variations and 0 categories, 1 tag, shipping class, attribute or brand.', $header['text'] );
+	}
+
+	public function test_one_brand_rule_is_named_in_the_green_line() {
+		$now = $this->now();
+		$this->closed( '2027-12-25' );
+		update_option(
+			'perfmto_category_rules',
+			array(
+				'brand:7' => array(
+					'from' => 1,
+					'to'   => 1,
+					'when' => 'always',
+				),
+			)
+		);
+
+		$header = Status::header( $now );
+
+		$this->assertSame( 'green', $header['colour'] );
+		$this->assertSame( 'Making times are set on 0 products, 0 variations and 0 categories, 1 tag, shipping class, attribute or brand.', $header['text'] );
+	}
+
+	public function test_one_tag_and_two_brands_are_three_term_rules_in_the_green_line() {
+		$now = $this->now();
+		$this->closed( '2027-12-25' );
+		$rule = array(
+			'from' => 1,
+			'to'   => 1,
+			'when' => 'always',
+		);
+		update_option(
+			'perfmto_category_rules',
+			array(
+				'tag:7'   => $rule,
+				'brand:8' => $rule,
+				'brand:9' => $rule,
+			)
+		);
+
+		$header = Status::header( $now );
+
+		$this->assertSame( 'Making times are set on 0 products, 0 variations and 0 categories, 3 tags, shipping classes, attributes and brands.', $header['text'] );
 	}
 
 	public function test_term_entries_are_not_counted_as_categories() {
@@ -184,7 +226,7 @@ class StatusTest extends WP_UnitTestCase {
 
 		$header = Status::header( $now );
 
-		$this->assertSame( 'Making times are set on 0 products, 0 variations and 1 category, 3 tags, shipping classes and attributes.', $header['text'] );
+		$this->assertSame( 'Making times are set on 0 products, 0 variations and 1 category, 3 tags, shipping classes, attributes and brands.', $header['text'] );
 	}
 
 	public function test_fixed_offset_time_zone_beats_green() {

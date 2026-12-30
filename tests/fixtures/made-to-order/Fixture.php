@@ -120,6 +120,10 @@ class Fixture {
 			wc_create_attribute( array( 'name' => 'Finish', 'slug' => 'finish' ) );
 			register_taxonomy( 'pa_finish', 'product' );
 		}
+		// The test reset drops WooCommerce's own registration; brands are WooCommerce's, so mirror it.
+		if ( ! taxonomy_exists( 'product_brand' ) ) {
+			register_taxonomy( 'product_brand', 'product', array( 'hierarchical' => true ) );
+		}
 		$term           = wp_insert_term( 'Lacquer', 'pa_finish' );
 		$out['lacquer'] = is_array( $term ) ? (int) $term['term_id'] : (int) get_term_by( 'name', 'Lacquer', 'pa_finish' )->term_id;
 		return $out;

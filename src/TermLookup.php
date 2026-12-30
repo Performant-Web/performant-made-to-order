@@ -13,12 +13,16 @@ namespace Performant\MadeToOrder;
 class TermLookup {
 
 	/**
-	 * The taxonomies whose terms can carry a rule: tags, shipping classes and the global attributes.
+	 * The taxonomies whose terms can carry a rule: tags, shipping classes, the global attributes and brands (when the store has them).
 	 *
 	 * @return string[]
 	 */
 	public static function taxonomies(): array {
-		return array_merge( array( 'product_tag', 'product_shipping_class' ), array_filter( get_object_taxonomies( 'product' ), static fn( $name ) => str_starts_with( $name, 'pa_' ) ) );
+		$out = array_merge( array( 'product_tag', 'product_shipping_class' ), array_filter( get_object_taxonomies( 'product' ), static fn( $name ) => str_starts_with( $name, 'pa_' ) ) );
+		if ( taxonomy_exists( 'product_brand' ) ) {
+			$out[] = 'product_brand';
+		}
+		return $out;
 	}
 
 	/**
@@ -34,7 +38,7 @@ class TermLookup {
 		$out   = array();
 		$miss  = array();
 		foreach ( array_unique( array_map( 'intval', $product_ids ) ) as $id ) {
-			$hit = wp_cache_get( $id . ':' . $stamp, 'perfmto_terms' );
+			$hit = wp_cache_get( 'v2:' . $id . ':' . $stamp, 'perfmto_terms' );
 			if ( is_array( $hit ) ) {
 				$out[ $id ] = $hit;
 			} else {
@@ -57,7 +61,7 @@ class TermLookup {
 				$out[ $id ] = $pairs;
 			}
 			foreach ( $miss as $id ) {
-				wp_cache_set( $id . ':' . $stamp, $out[ $id ], 'perfmto_terms' );
+				wp_cache_set( 'v2:' . $id . ':' . $stamp, $out[ $id ], 'perfmto_terms' );
 			}
 		}
 		return $out;

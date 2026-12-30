@@ -442,4 +442,50 @@ class RulesTest extends \WP_UnitTestCase {
 		clean_post_cache( $this->ids['gift_card'] );
 		$this->assertNull( $this->rule( 'gift_card' ) );
 	}
+
+	private function brand_for( string $product, string $name = 'Acme' ): int {
+		$term = wp_insert_term( $name, 'product_brand' );
+		$id   = (int) $term['term_id'];
+		$this->assign( $product, 'product_brand', $id );
+		return $id;
+	}
+
+	public function test_brand_rule_applies_when_nothing_else_does() {
+		$brand = $this->brand_for( 'gift_card' );
+		$this->term_rule( 'brand', $brand, 9, 9 );
+		$this->expect( $this->rule( 'gift_card' ), 9, 9, 'brand:' . $brand );
+	}
+
+	public function test_tag_beats_an_equal_brand() {
+		$tag   = $this->ids['handmade'];
+		$brand = $this->brand_for( 'gift_card' );
+		$this->assign( 'gift_card', 'product_tag', $tag );
+		$this->term_rule( 'brand', $brand, 8, 9 );
+		$this->term_rule( 'tag', $tag, 8, 9 );
+		$this->expect( $this->rule( 'gift_card' ), 8, 9, 'tag:' . $tag );
+	}
+
+	public function test_attribute_beats_an_equal_brand() {
+		$term  = $this->ids['lacquer'];
+		$brand = $this->brand_for( 'gift_card' );
+		$this->give_finish( 'gift_card', $term );
+		$this->term_rule( 'brand', $brand, 8, 9 );
+		$this->term_rule( 'attribute', $term, 8, 9 );
+		$this->expect( $this->rule( 'gift_card' ), 8, 9, 'attribute:' . $term );
+	}
+
+	public function test_brand_with_a_larger_to_wins() {
+		$tag   = $this->ids['handmade'];
+		$brand = $this->brand_for( 'gift_card' );
+		$this->assign( 'gift_card', 'product_tag', $tag );
+		$this->term_rule( 'tag', $tag, 8, 9 );
+		$this->term_rule( 'brand', $brand, 8, 12 );
+		$this->expect( $this->rule( 'gift_card' ), 8, 12, 'brand:' . $brand );
+	}
+
+	public function test_category_rule_comes_before_a_brand() {
+		$brand = $this->brand_for( 'walnut_shelf' );
+		$this->term_rule( 'brand', $brand, 30, 30 );
+		$this->expect( $this->rule( 'walnut_shelf' ), 10, 15, 'category:' . $this->ids['furniture'] );
+	}
 }

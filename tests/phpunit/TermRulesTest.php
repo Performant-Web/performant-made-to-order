@@ -130,7 +130,7 @@ class TermRulesTest extends \WP_UnitTestCase {
 		$this->post( $this->ids['lacquer'], 'pa_finish', '3', '3' );
 		$this->assertArrayNotHasKey( 'attribute:' . $this->ids['lacquer'], $this->map() );
 		$flash = Settings::take_flash( 'term', $this->ids['lacquer'] );
-		$this->assertSame( 'Up to 500 tags, shipping classes and attributes can have a making time.', $flash['perfmto_from'] );
+		$this->assertSame( 'Up to 500 tags, shipping classes, attributes and brands can have a making time.', $flash['perfmto_from'] );
 	}
 
 	public function test_500_category_rules_still_allow_a_tag_rule() {
@@ -189,5 +189,87 @@ class TermRulesTest extends \WP_UnitTestCase {
 		Settings::set_keep_data( false );
 		Lifecycle::uninstall_site();
 		$this->assertFalse( get_option( 'perfmto_category_rules' ) );
+	}
+
+	private function brand( string $name = 'Acme' ): int {
+		$term = wp_insert_term( $name, 'product_brand' );
+		return (int) $term['term_id'];
+	}
+
+	public function test_brand_is_stored_under_its_key() {
+		$brand = $this->brand();
+		$this->post( $brand, 'product_brand', '4', '6' );
+		$this->assertSame( 6, $this->map()[ 'brand:' . $brand ]['to'] );
+	}
+
+	public function test_brand_with_invalid_order_stores_nothing_and_flashes_once() {
+		$brand = $this->brand();
+		$this->post( $brand, 'product_brand', '7', '5' );
+		$this->assertArrayNotHasKey( 'brand:' . $brand, $this->map() );
+		$flash = Settings::take_flash( 'term', $brand );
+		$this->assertSame( 'The second number must be the same as the first or larger.', $flash['perfmto_from'] );
+		$this->assertEmpty( Settings::take_flash( 'term', $brand ) );
+	}
+
+	public function test_a_brand_rule_is_refused_past_500_term_entries() {
+		$map = $this->map();
+		for ( $i = 1; $i <= 500; $i++ ) {
+			$map[ ( 0 === $i % 2 ? 'tag:' : 'attribute:' ) . ( 900000 + $i ) ] = array(
+				'from' => 1,
+				'to'   => 1,
+				'when' => 'always',
+			);
+		}
+		update_option( 'perfmto_category_rules', $map, false );
+		CategoryRules::reset_cache();
+		$brand = $this->brand();
+		$this->post( $brand, 'product_brand', '3', '3' );
+		$this->assertArrayNotHasKey( 'brand:' . $brand, $this->map() );
+		$flash = Settings::take_flash( 'term', $brand );
+		$this->assertSame( 'Up to 500 tags, shipping classes, attributes and brands can have a making time.', $flash['perfmto_from'] );
+	}
+
+	public function test_deleting_a_brand_removes_its_key() {
+		$brand = $this->brand();
+		$this->post( $brand, 'product_brand', '3', '4' );
+		wp_delete_term( $brand, 'product_brand' );
+		$this->assertArrayNotHasKey( 'brand:' . $brand, $this->map() );
+	}
+
+	public function test_uninstall_leaves_no_brand_entry_unless_data_is_kept() {
+		$brand = $this->brand();
+		$this->post( $brand, 'product_brand', '3', '4' );
+		Settings::set_keep_data( true );
+		Lifecycle::uninstall_site();
+		$this->assertArrayHasKey( 'brand:' . $brand, $this->map() );
+		Settings::set_keep_data( false );
+		Lifecycle::uninstall_site();
+		$this->assertFalse( get_option( 'perfmto_category_rules' ) );
+	}
+
+	public function test_without_the_brand_taxonomy_nothing_is_hooked_or_read() {
+		$saved = $GLOBALS['wp_taxonomies']['product_brand'] ?? null;
+		unregister_taxonomy( 'product_brand' );
+		remove_all_actions( 'product_brand_add_form_fields' );
+		remove_all_actions( 'delete_product_brand' );
+		TermRules::hook();
+		$this->assertNotContains( 'product_brand', \Performant\MadeToOrder\TermLookup::taxonomies() );
+		$this->assertFalse( has_action( 'product_brand_add_form_fields' ) );
+		$this->assertFalse( has_action( 'delete_product_brand' ) );
+		if ( $saved ) {
+			$GLOBALS['wp_taxonomies']['product_brand'] = $saved;
+		}
+	}
+
+	public function test_entries_list_brands_after_attributes_by_term_id() {
+		$b1 = $this->brand( 'One' );
+		$b2 = $this->brand( 'Two' );
+		$this->post( $b2, 'product_brand', '2', '2' );
+		$this->post( $b1, 'product_brand', '1', '1' );
+		$this->post( $this->ids['lacquer'], 'pa_finish', '1', '2' );
+		$this->post( $this->ids['handmade'], 'product_tag', '3', '4' );
+		$entries = TermRules::entries();
+		$this->assertSame( array( 'tag', 'attribute', 'brand', 'brand' ), array_column( $entries, 'type' ) );
+		$this->assertSame( array( $b1, $b2 ), array_slice( array_column( $entries, 'id' ), 2 ) );
 	}
 }

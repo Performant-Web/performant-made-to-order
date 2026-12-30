@@ -63,6 +63,33 @@ test.describe( 'Category fields', () => {
 	} );
 } );
 
+test.describe( 'Brand term fields', () => {
+	test( 'a brand keeps a making time and refuses a reversed one', async ( { admin, page } ) => {
+		const brand = testsCli( 'wp term create product_brand "Brand e2e" --porcelain' ).trim();
+		try {
+			await admin.visitAdminPage( 'term.php', `taxonomy=product_brand&tag_ID=${ brand }&post_type=product` );
+			await expect( page.locator( '#perfmto_from' ) ).toBeVisible();
+			await expect( page.locator( '#perfmto_to' ) ).toBeVisible();
+			await expect( page.locator( 'select[name=perfmto_when]' ) ).toBeVisible();
+
+			await page.locator( '#perfmto_from' ).fill( '3' );
+			await page.locator( '#perfmto_to' ).fill( '5' );
+			await page.locator( 'input[type=submit].button-primary' ).click();
+			await expect( page.locator( '#perfmto_from' ) ).toHaveValue( '3' );
+			await expect( page.locator( '#perfmto_to' ) ).toHaveValue( '5' );
+
+			await page.locator( '#perfmto_from' ).fill( '7' );
+			await page.locator( '#perfmto_to' ).fill( '5' );
+			await page.locator( 'input[type=submit].button-primary' ).click();
+			await expect( page.getByText( ERROR ) ).toHaveCount( 1 );
+			await expect( page.locator( '#perfmto_from' ) ).toHaveValue( '3' );
+			await expect( page.locator( '#perfmto_to' ) ).toHaveValue( '5' );
+		} finally {
+			testsCli( `wp term delete product_brand ${ brand }` );
+		}
+	} );
+} );
+
 test.describe( 'Tag and attribute term fields', () => {
 	test( 'a tag and an attribute term keep a making time', async ( { admin, page } ) => {
 		const tag = testsCli( 'wp term create product_tag "Tag e2e" --porcelain' ).trim();

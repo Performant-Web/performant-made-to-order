@@ -78,6 +78,94 @@ class RulesTest extends \WP_UnitTestCase {
 		$this->expect( $this->rule( 'mug', 0 ), 10, 10, 'product' );
 	}
 
+	/**
+	 * Every stock setup of SPEC §11: managed or not, backorders No, notify and Allow. Each row is
+	 * label, managed, backorders, stock, status, when, quantity, and whether the estimate applies.
+	 *
+	 * @return array<int,array{0:string,1:bool,2:string,3:?int,4:string,5:string,6:int,7:bool}>
+	 */
+	public static function stock_setups(): array {
+		return array(
+			array( 'unmanaged, in stock, backorder rule, qty 1', false, 'no', null, 'instock', 'backorder', 1, false ),
+			array( 'unmanaged, on backorder, backorder rule, qty 0', false, 'no', null, 'onbackorder', 'backorder', 0, true ),
+			array( 'unmanaged, on backorder, backorder rule, qty 1', false, 'no', null, 'onbackorder', 'backorder', 1, true ),
+			array( 'unmanaged, in stock, always, qty 1', false, 'no', null, 'instock', 'always', 1, true ),
+			array( 'managed, No, 2 in stock, backorder rule, qty 3', true, 'no', 2, '', 'backorder', 3, false ),
+			array( 'managed, No, 0 (out of stock), always, qty 1', true, 'no', 0, '', 'always', 1, false ),
+			array( 'managed, notify, 2 in stock, backorder rule, qty 2', true, 'notify', 2, '', 'backorder', 2, false ),
+			array( 'managed, notify, 2 in stock, backorder rule, qty 3', true, 'notify', 2, '', 'backorder', 3, true ),
+			array( 'managed, Allow, 2 in stock, backorder rule, qty 2', true, 'yes', 2, '', 'backorder', 2, false ),
+			array( 'managed, Allow, 2 in stock, backorder rule, qty 3', true, 'yes', 2, '', 'backorder', 3, true ),
+			array( 'managed, Allow, 0 in stock, backorder rule, qty 0', true, 'yes', 0, '', 'backorder', 0, true ),
+		);
+	}
+
+	/**
+	 * A simple product with its own rule (10 to 10, from the given "when") and the given stock setup.
+	 *
+	 * @param bool   $managed    Whether WooCommerce manages stock for it.
+	 * @param string $backorders no, notify or yes.
+	 * @param ?int   $stock      Stock quantity, when managed.
+	 * @param string $status     Stock status, when not managed (WooCommerce sets it when managed).
+	 * @param string $when       always or backorder.
+	 * @return int Product id.
+	 */
+	private function stock_product( bool $managed, string $backorders, ?int $stock, string $status, string $when ): int {
+		$p = new \WC_Product_Simple();
+		$p->set_name( 'Stock setup' );
+		$p->set_status( 'publish' );
+		$p->set_regular_price( '10.00' );
+		$p->set_manage_stock( $managed );
+		$p->set_backorders( $backorders );
+		if ( $managed ) {
+			$p->set_stock_quantity( $stock );
+		} else {
+			$p->set_stock_status( $status );
+		}
+		$p->update_meta_data( '_perfmto_mode', 'own' );
+		$p->update_meta_data( '_perfmto_from', 10 );
+		$p->update_meta_data( '_perfmto_to', 10 );
+		$p->update_meta_data( '_perfmto_when', $when );
+		return $p->save();
+	}
+
+	/**
+	 * Read the stock setup fresh from the database, as the "Must never 2" check needs it.
+	 *
+	 * @param int $id Product id.
+	 * @return array{0:bool,1:mixed,2:string,3:string}
+	 */
+	private function stock_snapshot( int $id ): array {
+		$p = wc_get_product( $id );
+		return array( $p->get_manage_stock(), $p->get_stock_quantity(), $p->get_stock_status(), $p->get_backorders() );
+	}
+
+	/**
+	 * Runs every stock setup: the applies check, and that the stock setup is unchanged after the call.
+	 *
+	 * @dataProvider stock_setups
+	 * @param string $label      The setup, for a failure message.
+	 * @param bool   $managed    Whether WooCommerce manages stock.
+	 * @param string $backorders no, notify or yes.
+	 * @param ?int   $stock      Stock quantity, when managed.
+	 * @param string $status     Stock status, when not managed.
+	 * @param string $when       The rule's when.
+	 * @param int    $qty        The line's quantity.
+	 * @param bool   $applies    Whether the estimate applies.
+	 */
+	public function test_applies_check_on_every_stock_setup( string $label, bool $managed, string $backorders, ?int $stock, string $status, string $when, int $qty, bool $applies ): void {
+		$id     = $this->stock_product( $managed, $backorders, $stock, $status, $when );
+		$before = $this->stock_snapshot( $id );
+
+		$rule = Rules::for_product( wc_get_product( $id ), $qty );
+		if ( $applies ) {
+			$this->expect( $rule, 10, 10, 'product' );
+		} else {
+			$this->assertNull( $rule, $label );
+		}
+		$this->assertSame( $before, $this->stock_snapshot( $id ), $label );
+	}
+
 	public function test_for_product_page() {
 		// A backorder-only rule is dropped on a product page, where there is no quantity to test stock against.
 		$this->assertNull( Rules::for_product_page( $this->product( 'mug' ) ) );

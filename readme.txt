@@ -1,4 +1,5 @@
 === Performant Made to Order for WooCommerce ===
+Contributors: performantweb
 Tags: lead time, made to order, processing time, backorder, woocommerce
 Requires at least: 6.8
 Tested up to: 7.2

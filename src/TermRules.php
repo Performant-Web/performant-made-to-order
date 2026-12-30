@@ -253,7 +253,7 @@ class TermRules {
 	}
 
 	/**
-	 * How many tag, shipping class and attribute entries a map holds.
+	 * How many tag, shipping class, attribute and brand entries a map holds.
 	 *
 	 * @param array<int|string,mixed> $map The map.
 	 */

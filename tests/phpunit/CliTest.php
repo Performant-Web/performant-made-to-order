@@ -138,6 +138,22 @@ class CliTest extends \WP_UnitTestCase {
 		$this->assertSame( 'backorder', $rows[1]['applies'] );
 	}
 
+	public function test_rules_lists_brand_rules_last_by_term_id(): void {
+		$map = get_option( 'perfmto_category_rules', array() );
+
+		$map['brand:12']    = $this->rule( 2, 4, 'always' );
+		$map['attribute:6'] = $this->rule( 4, 5, 'always' );
+		$map['brand:4']     = $this->rule( 1, 1, 'backorder' );
+		update_option( 'perfmto_category_rules', $map );
+		CategoryRules::reset_cache();
+
+		$rows = array_slice( Cli::rules_result( array() )['rows'], -3 );
+
+		$this->assertSame( array( 'attribute', 'brand', 'brand' ), array_column( $rows, 'type' ) );
+		$this->assertSame( array( '6', '4', '12' ), array_column( $rows, 'id' ) );
+		$this->assertSame( 'backorder', $rows[1]['applies'] );
+	}
+
 	/**
 	 * A stored term rule.
 	 *

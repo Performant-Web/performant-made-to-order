@@ -108,7 +108,25 @@ class DiagnosticsTest extends WP_UnitTestCase {
 
 		$fields = Status::diagnostics( $this->now() );
 
-		$this->assertSame( '0 products, 0 variations, 1 category, 1 tag, shipping class or attribute', $fields['rules']['value'] );
+		$this->assertSame( '0 products, 0 variations, 1 category, 1 tag, shipping class, attribute or brand', $fields['rules']['value'] );
+	}
+
+	public function test_rules_line_counts_a_brand_rule_in_the_term_level() {
+		update_option(
+			'perfmto_category_rules',
+			array(
+				'brand:7' => array(
+					'from' => 1,
+					'to'   => 1,
+					'when' => 'always',
+				),
+			)
+		);
+		CategoryRules::reset_cache();
+
+		$fields = Status::diagnostics( $this->now() );
+
+		$this->assertSame( '0 products, 0 variations, 0 categories, 1 tag, shipping class, attribute or brand', $fields['rules']['value'] );
 	}
 
 	public function test_rules_and_overdue_for_the_lab_store() {
@@ -117,7 +135,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 
 		$fields = Status::diagnostics( $this->now() );
 
-		$this->assertSame( '3 products, 1 variation, 2 categories, 0 tags, shipping classes and attributes', $fields['rules']['value'] );
+		$this->assertSame( '3 products, 1 variation, 2 categories, 0 tags, shipping classes, attributes and brands', $fields['rules']['value'] );
 		$this->assertSame( '1', $fields['overdue']['value'] );
 	}
 

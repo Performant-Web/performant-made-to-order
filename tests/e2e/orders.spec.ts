@@ -1,6 +1,7 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli } from './utils/debug-log';
 import { submitLoginForm } from './utils/login';
+import { classicTheme } from './utils/lab';
 
 // SPEC §8 F6: the estimate under the line on the admin order screen, and on the customer's order when switched on.
 test.describe( 'The estimate on an order', () => {
@@ -49,5 +50,30 @@ test.describe( 'The estimate on an order', () => {
 		await page.goto( `/my-account/view-order/${ order }/` );
 		await expect( page.getByText( 'Estimated ready to ship: January 20, 2027 – January 22, 2027' ) ).toBeVisible();
 		void admin;
+	} );
+	test( 'the order-received page shows the line once, in the block theme and the classic theme, only when switched on', async ( { page } ) => {
+		const setting = ( on: boolean ) => testsCli( `wp eval 'update_option( "perfmto_settings", array_merge( (array) get_option( "perfmto_settings", array() ), array( "show_on_orders" => ${ on ? 'true' : 'false' } ) ) );'` );
+		const line = 'Estimated ready to ship: January 20, 2027 – January 22, 2027';
+		// Give the order to the administrator, so WooCommerce shows its details without the guest email check.
+		const key = testsCli( `wp eval '$o = wc_get_order( ${ order } ); $o->set_customer_id( 1 ); $o->save(); echo $o->get_order_key();'` ).trim();
+		const url = `/checkout/order-received/${ order }/?key=${ key }`;
+		const ours = () => page.getByText( 'Estimated ready to ship:' );
+
+		setting( true );
+		await page.goto( url );
+		await expect( page.getByText( line ) ).toHaveCount( 1 );
+
+		setting( false );
+		await page.goto( url );
+		await expect( ours() ).toHaveCount( 0 );
+
+		setting( true );
+		const previous = classicTheme( 'on' );
+		try {
+			await page.goto( url );
+			await expect( page.getByText( line ) ).toHaveCount( 1 );
+		} finally {
+			classicTheme( 'off', previous );
+		}
 	} );
 } );

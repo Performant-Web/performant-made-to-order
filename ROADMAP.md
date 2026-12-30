@@ -11,4 +11,4 @@
 - **Milestone 9:** `Cart\OrderLine` for the classic cart and checkout, then the blocks and their script, with the `show_order_line` setting (F10); §15 question 11 is settled here. Needs `Cart\ItemData` and `Order\Recorder` (the dates must match).
 - **Milestone 10:** the v0.2 budgets, the large-fixture run and the upgrade checks (SPEC §10 and §12, "added in v0.2").
 
-**Next:** feedback from the first users, then the open questions of SPEC §15 (brand, collection and visibility rules, question 9), then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
+**Next:** feedback from the first users, then **v0.3** (SPEC §7 "Scope of v0.3": brand rules in F9, `TermRules` and `TermLookup`; §15 question 9 is answered; collection and visibility are not doing), then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).

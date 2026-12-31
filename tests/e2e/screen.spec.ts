@@ -23,8 +23,8 @@ test.describe( 'Settings screen', () => {
 		await page.locator( 'input[name="perfmto[closed][1][to]"]' ).fill( '2026-12-31' );
 		await page.getByRole( 'button', { name: 'Save changes' } ).click();
 		await expect( page.getByText( 'The end date must be on or after the start date.' ) ).toBeVisible();
-		await expect( page.locator( 'input[value="2027-01-01"]' ) ).toBeVisible();
-		await expect( page.locator( 'input[value="2026-12-31"]' ) ).toBeVisible();
+		await expect( page.locator( 'input[name="perfmto[closed][1][from]"]' ) ).toHaveValue( '2027-01-01' );
+		await expect( page.locator( 'input[name="perfmto[closed][1][to]"]' ) ).toHaveValue( '2026-12-31' );
 		await expect( page.getByLabel( 'Cut-off time' ) ).toHaveValue( '14:00' );
 	} );
 

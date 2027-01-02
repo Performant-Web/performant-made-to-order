@@ -39,6 +39,12 @@ tests_add_filter(
 	static function () {
 		if ( class_exists( 'WC_Install' ) ) {
 			WC_Install::install();
+			// The HPOS tables must be real before any test starts: a table a test creates is made temporary, and MySQL
+			// can't query a temporary table twice in one statement (the overdue list's join) or rename it.
+			$perfmto_orders = wc_get_container()->get( \Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class );
+			if ( ! $perfmto_orders->check_orders_table_exists() ) {
+				$perfmto_orders->create_database_tables();
+			}
 			// Headers are already sent in a test run: no session cookie at logout.
 			add_filter( 'woocommerce_set_cookie_enabled', '__return_false' );
 		}
